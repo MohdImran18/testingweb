@@ -937,7 +937,28 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 .cb-project-enquiry .cb-form-status{margin-top:15px;font-size:14px;color:#176c50}
 .cb-project-enquiry .cb-honeypot{position:absolute;left:-9999px}
 @media(max-width:650px){.cb-project-enquiry{padding:42px 15px}.cb-project-enquiry .cb-enquiry-inner{padding:25px 19px}.cb-project-enquiry .cb-form-grid{grid-template-columns:1fr}.cb-project-enquiry .cb-field-full{grid-column:auto}.cb-project-enquiry button{width:100%}}
-</style></head><body>
+</style><!-- PROJECT-ENQUIRY-CSS-START -->
+<style>
+.cb-project-enquiry{background:linear-gradient(110deg,#073b4a,#075363);color:#fff;padding:90px max(7%,calc((100% - 1116px)/2));font-family:inherit}
+.cb-project-enquiry .cb-eyebrow{color:#65e4d9;font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;margin:0 0 18px}
+.cb-project-enquiry h2{font-size:clamp(30px,4vw,42px);line-height:1.15;margin:0 0 12px;color:#fff;font-weight:750}
+.cb-project-enquiry .cb-subtitle{font-size:14px;margin:0 0 34px;color:#e4f3f5}
+.cb-project-enquiry-form{display:grid;grid-template-columns:1.05fr 1.15fr .95fr 1.4fr auto;gap:12px;align-items:end}
+.cb-project-enquiry-form .cb-field{min-width:0}
+.cb-project-enquiry-form label{display:block;font-size:11px;font-weight:750;margin:0 0 10px;color:#fff}
+.cb-project-enquiry-form label small{font-weight:400;color:#c4dce1}
+.cb-project-enquiry-form input,.cb-project-enquiry-form textarea{box-sizing:border-box;width:100%;height:49px;border:1px solid #dce5e8;border-radius:13px;background:#fff;color:#173b47;padding:0 14px;font:600 12px inherit;outline:none}
+.cb-project-enquiry-form textarea{padding:13px 14px;resize:vertical;min-height:49px;max-height:110px}
+.cb-project-enquiry-form input:focus,.cb-project-enquiry-form textarea:focus{border-color:#64ded4;box-shadow:0 0 0 2px #64ded455}
+.cb-project-enquiry-form button{height:49px;padding:0 25px;border:0;border-radius:28px;background:#62d8ce;color:#003b49;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;transition:.2s}
+.cb-project-enquiry-form button:hover{background:#8cebe2;transform:translateY(-1px)}
+.cb-project-enquiry-form button:disabled{opacity:.65;cursor:wait;transform:none}
+.cb-project-enquiry-status{font-size:13px;margin:15px 0 0;min-height:18px;color:#fff}
+@media(max-width:900px){.cb-project-enquiry{padding:65px 6%}.cb-project-enquiry-form{grid-template-columns:1fr 1fr}.cb-project-enquiry-form button{width:100%}}
+@media(max-width:560px){.cb-project-enquiry{padding:52px 22px}.cb-project-enquiry h2{font-size:30px}.cb-project-enquiry-form{grid-template-columns:1fr;gap:16px}.cb-project-enquiry-form button{width:100%}}
+</style>
+<!-- PROJECT-ENQUIRY-CSS-END -->
+</head><body>
 <header class="site-header">
 <div class="container nav">
 <a aria-label="Clear Robotics home" class="brand" href="index.html#home"><img alt="Clear Robotics" class="brand-logo" src="/assets/clear-robotics-logo.png"/></a>
@@ -990,7 +1011,34 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
    <p class="cb-form-status" role="status" aria-live="polite"></p>
   </form>
  </div>
-</section></main>
+</section><!-- PROJECT-ENQUIRY-HTML-START -->
+<section class="cb-project-enquiry" id="project-enquiry">
+  <p class="cb-eyebrow">START A CONVERSATION</p>
+  <h2>Tell us about your waterway project.</h2>
+  <p class="cb-subtitle">Share your contact details and our team will get in touch.</p>
+  <form class="cb-project-enquiry-form" id="cb-project-enquiry-form">
+    <div class="cb-field">
+      <label for="cb-project-name">Full name</label>
+      <input id="cb-project-name" name="name" type="text" placeholder="Your full name" autocomplete="name" required>
+    </div>
+    <div class="cb-field">
+      <label for="cb-project-email">Business email</label>
+      <input id="cb-project-email" name="email" type="email" placeholder="name@company.com" autocomplete="email" required>
+    </div>
+    <div class="cb-field">
+      <label for="cb-project-phone">Phone number</label>
+      <input id="cb-project-phone" name="phone" type="tel" placeholder="Enter phone number" autocomplete="tel" required>
+    </div>
+    <div class="cb-field">
+      <label for="cb-project-comments">Any comments or suggestions? <small>(Optional)</small></label>
+      <textarea id="cb-project-comments" name="comments" placeholder="Share any comments, additional requirements or suggestions for our team"></textarea>
+    </div>
+    <button type="submit" id="cb-project-submit">Send enquiry ↗</button>
+  </form>
+  <p class="cb-project-enquiry-status" id="cb-project-enquiry-status" role="status" aria-live="polite"></p>
+</section>
+<!-- PROJECT-ENQUIRY-HTML-END -->
+</main>
 <footer class="site-footer"><div class="container">
 <div class="footer-main">
 <div class="footer-brand-block"><a class="footer-logo-link" href="index.html#home"><img alt="Clear Robotics" class="footer-logo" src="/assets/clear-robotics-logo.png"/></a><p>Unmanned electric and solar-powered solutions for cleaner, healthier waterways.</p></div>
@@ -1153,4 +1201,60 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
   });
  });
 })();
-</script></body></html>
+</script><!-- PROJECT-ENQUIRY-JS-START -->
+<script>
+(function(){
+  var form=document.getElementById("cb-project-enquiry-form");
+  if(!form || form.dataset.initialized==="true") return;
+  form.dataset.initialized="true";
+  form.addEventListener("submit",async function(event){
+    event.preventDefault();
+    var button=document.getElementById("cb-project-submit");
+    var status=document.getElementById("cb-project-enquiry-status");
+    var data=new FormData(form);
+    var projectTitle=document.querySelector("h1")?.textContent?.trim()||document.title;
+    var fields={
+      name:String(data.get("name")||"").trim(),
+      email:String(data.get("email")||"").trim(),
+      phone:String(data.get("phone")||"").trim(),
+      comments:String(data.get("comments")||"").trim()
+    };
+    if(!fields.name||!fields.email||!fields.phone){
+      status.textContent="Please complete your name, email and phone number.";
+      return;
+    }
+    button.disabled=true;
+    button.textContent="Sending...";
+    status.textContent="";
+    try{
+      var response=await fetch("/api/enquiries",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({
+          name:fields.name,
+          email:fields.email,
+          phone:fields.phone,
+          useCase:"Project enquiry - "+projectTitle,
+          comments:fields.comments,
+          message:fields.comments,
+          source:"website",
+          sourcePage:window.location.pathname,
+          formType:"project-enquiry",
+          formFields:{...fields,project:projectTitle}
+        })
+      });
+      var result=await response.json().catch(function(){return {};});
+      if(!response.ok) throw new Error(result.message||result.error||"Unable to send enquiry. Please try again.");
+      status.textContent=result.message||"Thank you! Your enquiry has been submitted successfully.";
+      form.reset();
+    }catch(error){
+      status.textContent=error.message||"Something went wrong. Please try again.";
+    }finally{
+      button.disabled=false;
+      button.textContent="Send enquiry ↗";
+    }
+  });
+})();
+</script>
+<!-- PROJECT-ENQUIRY-JS-END -->
+</body></html>
