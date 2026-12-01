@@ -228,18 +228,18 @@ export default function AssessmentPage() {
             {step === 4 && <div className="assessment-fields">
               <label className="assessment-label">Who should our team contact? <b>*</b></label>
               <div className="assessment-input-grid">
-                <label className="assessment-input-wrap"><span><User size={15}/> Full name *</span><input required autoComplete="name" value={form.fullName} onChange={e => update("fullName", e.target.value)} placeholder="Your name"/></label>
+                <label className="assessment-input-wrap"><span><User size={15}/> Full name *</span><input required autoComplete="name" value={form.fullName} onChange={e => update("fullName", e.target.value)} placeholder="Your full name"/></label>
                 <label className="assessment-input-wrap"><span><Building2 size={15}/> Organisation *</span><input required autoComplete="organization" value={form.company} onChange={e => update("company", e.target.value)} placeholder="Company / organisation"/></label>
               </div>
               <div className="assessment-input-grid">
                 <label className="assessment-input-wrap"><span><Mail size={15}/> Work email *</span><input required type="email" autoComplete="email" value={form.email} onChange={e => update("email", e.target.value)} placeholder="name@company.com"/></label>
-                <label className="assessment-input-wrap"><span><Phone size={15}/> Phone number *</span><input required type="tel" autoComplete="tel" value={form.phone} onChange={e => update("phone", e.target.value)} placeholder="+ Country code and number"/></label>
+                <label className="assessment-input-wrap"><span><Phone size={15}/> Phone number *</span><input required type="tel" autoComplete="tel" value={form.phone} onChange={e => update("phone", e.target.value)} placeholder="Enter phone number"/></label>
               </div>
               <div className="assessment-input-grid">
                 <label className="assessment-input-wrap"><span><Briefcase size={15}/> Job title</span><input value={form.jobTitle} onChange={e => update("jobTitle", e.target.value)} placeholder="e.g. Project Manager"/></label>
                 <label className="assessment-input-wrap"><span>Industry / organisation type *</span><select required value={form.industry} onChange={e => update("industry", e.target.value)}><option value="">Select industry</option><option>Government / Municipality</option><option>Port / Maritime</option><option>Environmental services</option><option>Infrastructure / Engineering</option><option>Industrial / Commercial</option><option>NGO / Non-profit</option><option>Consultant / Contractor</option><option>Other</option></select></label>
               </div>
-              <label className="assessment-input-wrap"><span>Any comments or suggestions? (Optional)</span><textarea rows={3} maxLength={3000} value={form.comments} onChange={e => update("comments", e.target.value)} placeholder="Share any additional comments, questions or suggestions..."/></label>
+              <label className="assessment-input-wrap"><span>Any comments or suggestions? (Optional)</span><textarea rows={3} maxLength={3000} value={form.comments} onChange={e => update("comments", e.target.value)} placeholder="Share any comments, additional requirements or suggestions for our team."/></label>
               <label className="assessment-consent"><input type="checkbox" checked={form.consent} onChange={e => update("consent", e.target.checked)}/><span>I agree that Clear Robotics may contact me about this project assessment and use the information provided to respond to my enquiry. *</span></label>
             </div>}
 
