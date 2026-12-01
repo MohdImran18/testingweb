@@ -376,7 +376,15 @@ async function handleApi(req, res, url) {
   if (method === 'GET' && pathname === '/api/public/site-images') {
     const manifest = readJsonFile(SITE_IMAGE_MANIFEST, []);
     const overrides = await listRecords('siteImages');
-    return json(res, 200, { images: overrides.map(({ id, url, videoUrl }) => ({ id, url, videoUrl: videoUrl || '' })) });
+    const images = manifest.map((item) => {
+      const saved = overrides.find((entry) => entry.id === item.id) || {};
+      return {
+        ...item,
+        url: saved.url || item.url || '',
+        videoUrl: saved.videoUrl || '',
+      };
+    });
+    return json(res, 200, { images });
   }
   if (method === 'GET' && pathname === '/api/public/seo') {
     const pagePath = clean(url.searchParams.get('path') || '/', 300);
@@ -636,5 +644,3 @@ const storageReady = initStorage().then(async () => {
 }).catch(error => { console.error('Storage initialization failed:',error); throw error; });
 
 server.listen(API_PORT,HOST,()=>console.log(`Clearbot API listening on http://${HOST}:${API_PORT}\nAPI health: http://${HOST}:${API_PORT}/api/health\nEnquiry notifications: ${NOTIFY_TO}; SMTP configured: ${Boolean(transporter)}`));
-
-

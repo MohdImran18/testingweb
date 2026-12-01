@@ -80,7 +80,7 @@ details p{color:var(--muted);font-size:13px;line-height:1.8}
 .final-cta p{color:#c2d9df;line-height:1.8}
 footer{background:#031c29;color:#b7cbd1;padding:30px 0;font-size:12px}
 footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-@media(max-width:800px){.hero-grid,.product-grid{grid-template-columns:1fr;gap:30px}.product:nth-child(even) .product-image{order:0}.hero-art img,.product-image img,.product-image video{height:270px}.navlinks{display:none}.menu{display:block}.navcta{display:none}.product{padding:55px 0}.hero{padding:65px 0}.container{width:calc(100% - 36px)}}
+@media(max-width:800px){.hero-grid,.product-grid{grid-template-columns:1fr;gap:30px}.product:nth-child(even) .product-image{order:0}.hero-art img,.product-image img,.product-image video{height:270px}.site-header .links#navlinks{display:none}.site-header .menu{display:flex}.navcta{display:none}.product{padding:55px 0}.hero{padding:65px 0}.container{width:calc(100% - 36px)}}
 </style>
 <style>
 /* PREMIUM FOUR-PRODUCT CARD GALLERY */
@@ -437,7 +437,7 @@ footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:
 <button aria-expanded="false" aria-label="Open navigation" class="menu" id="globalMenuToggle" type="button">☰</button>
 </div>
 </header>
-<style>@media(max-width:800px){.site-header .links.mobile-open{display:flex;position:absolute;top:82px;left:0;right:0;background:white;padding:20px;flex-direction:column;align-items:flex-start;box-shadow:0 15px 30px #092c3b20}}</style>
+<style>@media(max-width:800px){.site-header .links#navlinks.mobile-open{display:flex;position:absolute;top:82px;left:0;right:0;background:white;padding:20px;flex-direction:column;align-items:flex-start;box-shadow:0 15px 30px #092c3b20}}</style>
 <main>
 <section class="hero"><div class="container hero-grid">
 <div><div class="eyebrow">UNMANNED · ELECTRIC · PURPOSE-BUILT</div>
@@ -700,11 +700,13 @@ function closeProductDetails(scrollToGallery = true) {
         video.muted = true;
         video.defaultMuted = true;
         video.playsInline = true;
+        video.setAttribute('webkit-playsinline', '');
         video.loop = true;
         video.preload = "auto";
         video.setAttribute("aria-label", img.alt || "Product video");
         if (media.url) video.poster = media.url;
         img.parentNode.replaceChild(video, img);
+        video.play().catch(function () { video.controls = true; });
       });
     })
     .catch(function (error) {
@@ -718,7 +720,7 @@ function closeProductDetails(scrollToGallery = true) {
  if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('mobile-open');nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'×':'☰';});}
  document.querySelectorAll('.nav-products-toggle,.nav-insights-toggle').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();const wrap=btn.closest('.nav-dropdown');const open=wrap.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));}));
  document.addEventListener('click',e=>{document.querySelectorAll('.nav-dropdown.open').forEach(w=>{if(!w.contains(e.target)){w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');}});});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='☰';}}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open','mobile-open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Open navigation');menu.textContent='☰';}}});
 })();</script>
 </body></html>
 
