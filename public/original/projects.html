@@ -552,10 +552,8 @@ a.card-link.project-details-button:focus-visible {
 <div class="project-body"><div class="project-meta"><span class="tag">Floating waste recovery</span><span class="location">Umiam Lake, Meghalaya · India</span></div><h3>Umiam Lake Waste Removal</h3><p>With Smart Village Movement, we supported lake restoration through repeated electric-vessel cleanup operations and trained local teams for sustained project management.</p><div class="result-row"><span class="result-number">42 tonnes</span><span class="result-copy">of waste removed<br/>across 100+ cleanup operations</span></div><div class="partner">Project partner: <b>Smart Village Movement (SVM)</b></div><a class="card-link project-details-button" href="project-umiam-lake-meghalaya.html" rel="" target="_self">View project details</a></div>
 </article>
 </div>
-<nav class="project-pagination" id="projectPagination" aria-label="Project pages">
-  <button type="button" class="pagination-btn" id="projectPrev" aria-label="Previous page">← Previous</button>
-  <span class="pagination-status" id="projectPageStatus" aria-live="polite">Page 1</span>
-  <button type="button" class="pagination-btn" id="projectNext" aria-label="Next page">Next →</button>
+<nav class="project-pagination" id="projectPagination" aria-label="More projects">
+  <button type="button" class="pagination-btn" id="projectNext">View More</button>
 </nav>
 
 </div>
@@ -580,11 +578,9 @@ a.card-link.project-details-button:focus-visible {
  const filterButtons=Array.from(document.querySelectorAll('.filter-btn'));
  let cards=Array.from(document.querySelectorAll('#projectGrid .project-card'));
  const pagination=document.getElementById('projectPagination');
- const previous=document.getElementById('projectPrev');
  const next=document.getElementById('projectNext');
- const status=document.getElementById('projectPageStatus');
 
- if(!cards.length||!pagination||!previous||!next||!status)return;
+ if(!cards.length||!pagination||!next)return;
 
  let activeFilter='all';
  let currentPage=1;
@@ -598,17 +594,12 @@ a.card-link.project-details-button:focus-visible {
 
  function render(){
    visibleCards=cards.filter(card=>activeFilter==='all'||card.dataset.category===activeFilter);
-   const pageCount=Math.max(1,Math.ceil(visibleCards.length/pageSize));
-   currentPage=Math.min(Math.max(1,currentPage),pageCount);
-   const start=(currentPage-1)*pageSize;
-   const end=start+pageSize;
-   const pageCards=new Set(visibleCards.slice(start,end));
+   const end=currentPage*pageSize;
+   const shownCards=new Set(visibleCards.slice(0,end));
 
-   cards.forEach(card=>{card.hidden=!pageCards.has(card);});
-   pagination.hidden=pageCount<=1;
-   previous.disabled=currentPage===1;
-   next.disabled=currentPage===pageCount;
-   status.textContent='Page '+currentPage+' of '+pageCount;
+   cards.forEach(card=>{card.hidden=!shownCards.has(card);});
+   pagination.hidden=visibleCards.length<=pageSize;
+   next.hidden=end>=visibleCards.length;
  }
 
  filterButtons.forEach(button=>button.addEventListener('click',()=>{
@@ -622,12 +613,9 @@ a.card-link.project-details-button:focus-visible {
    render();
  }));
 
- previous.addEventListener('click',()=>{
-   if(currentPage>1){currentPage--;render();}
- });
  next.addEventListener('click',()=>{
-   const pageCount=Math.max(1,Math.ceil(visibleCards.length/pageSize));
-   if(currentPage<pageCount){currentPage++;render();}
+   currentPage++;
+   render();
  });
 
  if(window.matchMedia){
