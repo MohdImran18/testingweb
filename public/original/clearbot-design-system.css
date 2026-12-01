@@ -1,4 +1,4 @@
-/* CLEARBOT GLOBAL DESIGN SYSTEM — 2026 */
+﻿/* CLEARBOT GLOBAL DESIGN SYSTEM â€” 2026 */
 :root {
   --cb-font: Inter, Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --cb-ink: #12384a;
@@ -103,3 +103,8 @@ body .section, body section.content-section {
     line-height: 1.7;
   }
 }
+
+/* DOWNLOAD-BROCHURE-SPACING */
+body a[href*='brochure' i], body .btn-download { display: inline-flex; margin-top: 24px !important; }
+/* END-DOWNLOAD-BROCHURE-SPACING */
+
