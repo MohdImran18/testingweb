@@ -866,7 +866,7 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 <div class="footer-column"><span class="footer-heading">Our Products</span><a href="products.html#fetch-skimmer">Fetch Skimmer</a><a href="products.html#class-2">Class 2 Skimmer</a><a href="products.html#class-3">Class 3 Skimmer</a><a href="products.html#alligator-neo">Alligator Neo Harvester</a></div>
 <div class="footer-contact-block"><span class="footer-heading">Project Enquiries</span><p>Share your project requirements with our team.</p><a class="footer-contact-link" href="/contact.html#contact-form">Contact Us</a></div>
 </div>
-<div class="footer-bottom"><span>Â© 2026 Clear Robotics. All rights reserved.</span><span>Cleaner waterways. Smarter operations.</span></div>
+<div class="footer-bottom"><span>© 2026 Clear Robotics. All rights reserved.</span><span>Cleaner waterways. Smarter operations.</span></div>
 </div></footer>
 <script id="clearbot-contact-form-fallback">
 (function () {
@@ -879,8 +879,8 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
     const button = form.querySelector('button[type="submit"]');
     const feedback = document.getElementById('formFeedback');
     const original = button ? button.textContent : 'Send Project Enquiry';
-    if (button) { button.disabled = true; button.textContent = 'Submittingâ€¦'; }
-    if (feedback) { feedback.style.display = 'block'; feedback.classList.remove('is-success','is-error'); feedback.textContent = 'Sending your enquiry securelyâ€¦'; }
+    if (button) { button.disabled = true; button.textContent = 'Submitting…'; }
+    if (feedback) { feedback.style.display = 'block'; feedback.classList.remove('is-success','is-error'); feedback.textContent = 'Sending your enquiry securely…'; }
     const values = {};
     new FormData(form).forEach((value, key) => { if (typeof value === 'string') values[key] = value.trim(); });
     const get = (...keys) => { for (const key of keys) { const found = Object.keys(values).find(name => name.toLowerCase() === key.toLowerCase()); if (found && values[found]) return values[found]; } return ''; };
@@ -905,7 +905,7 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 <script id="clear-robotics-global-navigation">(function(){
  const nav=document.getElementById('navlinks');
  const menu=document.getElementById('globalMenuToggle');
- if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'Ã—':'☰';});}
+ if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'×':'☰';});}
  document.querySelectorAll('.nav-products-toggle,.nav-insights-toggle').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();const wrap=btn.closest('.nav-dropdown');const open=wrap.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));}));
  document.addEventListener('click',e=>{document.querySelectorAll('.nav-dropdown.open').forEach(w=>{if(!w.contains(e.target)){w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');}});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='☰';}}});

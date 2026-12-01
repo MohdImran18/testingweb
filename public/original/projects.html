@@ -522,7 +522,7 @@ a.card-link.project-details-button:focus-visible {
 <section aria-label="Project impact highlights" class="impact">
 <div class="container"><div class="impact-grid">
 <div class="impact-item"><b>5.5 t</b><span>Waste recovered</span><small>River Falgu · 15 operational days</small></div>
-<div class="impact-item"><b>14,164 mÂ²</b><span>Area cleared</span><small>African vegetation · Kerala</small></div>
+<div class="impact-item"><b>14,164 m²</b><span>Area cleared</span><small>African vegetation · Kerala</small></div>
 <div class="impact-item"><b>~260 t</b><span>Hyacinth removed</span><small>Hong Kong · Veolia project</small></div>
 <div class="impact-item"><b>42 t</b><span>Waste recovered</span><small>Umiam Lake · Meghalaya</small></div>
 </div></div>
@@ -552,7 +552,7 @@ a.card-link.project-details-button:focus-visible {
 <div class="footer-column"><span class="footer-heading">Our Products</span><a href="products.html#fetch-skimmer">Fetch Skimmer</a><a href="products.html#class-2">Class 2 Skimmer</a><a href="products.html#class-3">Class 3 Skimmer</a><a href="products.html#alligator-neo">Alligator Neo Harvester</a></div>
 <div class="footer-contact-block"><span class="footer-heading">Connect with our team</span><p>Corporate, partnership and project enquiries</p><a class="footer-email" href="mailto:contact@clearbot.org?subject=Clear%20Robotics%20Enquiry">contact@clearbot.org <span>↗</span></a><a class="footer-contact-link" href="/contact.html#contact-form">Contact our team</a></div>
 </div>
-<div class="footer-bottom"><span>Â© 2026 Clear Robotics. All rights reserved.</span><span>Cleaner waterways. Smarter operations.</span></div>
+<div class="footer-bottom"><span>© 2026 Clear Robotics. All rights reserved.</span><span>Cleaner waterways. Smarter operations.</span></div>
 </div></footer>
 <script>
 (function(){
@@ -563,7 +563,7 @@ a.card-link.project-details-button:focus-visible {
       const open=nav.classList.toggle('open');
       toggle.setAttribute('aria-expanded',String(open));
       toggle.setAttribute('aria-label',open?'Close navigation':'Open navigation');
-      toggle.textContent=open?'Ã—':'☰';
+      toggle.textContent=open?'×':'☰';
     });
   }
 
@@ -726,7 +726,7 @@ a.card-link.project-details-button:focus-visible {
 <script id="clear-robotics-global-navigation">(function(){
  const nav=document.getElementById('navlinks');
  const menu=document.getElementById('globalMenuToggle');
- if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'Ã—':'☰';});}
+ if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'×':'☰';});}
  document.querySelectorAll('.nav-products-toggle,.nav-insights-toggle').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();const wrap=btn.closest('.nav-dropdown');const open=wrap.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));}));
  document.addEventListener('click',e=>{document.querySelectorAll('.nav-dropdown.open').forEach(w=>{if(!w.contains(e.target)){w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');}});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='☰';}}});
