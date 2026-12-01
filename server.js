@@ -373,6 +373,22 @@ async function handleApi(req, res, url) {
     const blog = (await listRecords('blogs')).find(b => b.slug === slug && (b.status === 'published' || (b.status === 'scheduled' && b.publishAt && new Date(b.publishAt).getTime() <= Date.now())));
     return blog ? json(res, 200, { blog }) : json(res, 404, { error: 'Blog not found.' });
   }
+  if (method === 'GET' && pathname === '/api/public/client-partners') {
+    const now = Date.now();
+    const partners = (await listRecords('clientPartners'))
+      .filter(item => {
+        if (item.active !== true || !item.image) return false;
+        const start = item.publishAt ? new Date(item.publishAt).getTime() : 0;
+        const end = item.unpublishAt ? new Date(item.unpublishAt).getTime() : Infinity;
+        return Number.isFinite(start) && start <= now && end > now;
+      })
+      .sort((a, b) => {
+        const order = Number(a.priority || 0) - Number(b.priority || 0);
+        return order || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+      })
+      .map(({ id, name, image, alt, priority }) => ({ id, name, image, alt, priority }));
+    return json(res, 200, { partners });
+  }
   if (method === 'GET' && pathname === '/api/public/site-images') {
     const manifest = readJsonFile(SITE_IMAGE_MANIFEST, []);
     const overrides = await listRecords('siteImages');
@@ -412,6 +428,92 @@ async function handleApi(req, res, url) {
     const canContent = ['super_admin','marketing'].includes(user.role);
     const isSuper = user.role === 'super_admin';
 
+    if (pathname === '/api/admin/client-partners' && method === 'GET') {
+      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
+      return json(res, 200, { partners: await listRecords('clientPartners') });
+    }
+
+    if (pathname === '/api/admin/client-partners' && method === 'POST') {
+      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
+      const body = await readBody(req);
+      const name = clean(body.name, 160);
+      const image = clean(body.image, 800);
+      const alt = clean(body.alt || name, 300);
+      const priority = Number(body.priority ?? 0);
+      const publishAt = clean(body.publishAt, 80);
+      const unpublishAt = clean(body.unpublishAt, 80);
+      const validImage = value => /^\/api\/uploads\/[a-f0-9-]{20,80}$/i.test(value);
+      const validDate = value => !value || Number.isFinite(new Date(value).getTime());
+
+      if (!name || !validImage(image)) {
+        return json(res, 400, { error: 'Partner name and uploaded logo are required.' });
+      }
+      if (!Number.isFinite(priority) || !validDate(publishAt) || !validDate(unpublishAt)) {
+        return json(res, 400, { error: 'Invalid priority or schedule date.' });
+      }
+      if (publishAt && unpublishAt && new Date(unpublishAt) <= new Date(publishAt)) {
+        return json(res, 400, { error: 'Unpublish date must be after publish date.' });
+      }
+
+      const now = new Date().toISOString();
+      const partner = {
+        id: crypto.randomUUID(), name, image, alt, priority,
+        active: body.active !== false, publishAt, unpublishAt,
+        createdAt: now, updatedAt: now, updatedBy: user.email
+      };
+      await putRecord('clientPartners', partner);
+      await logActivity(user, 'created', 'client_partner', partner.id, { name });
+      return json(res, 201, { partner });
+    }
+
+    const clientPartnerMatch = pathname.match(/^\/api\/admin\/client-partners\/([^/]+)$/);
+    if (clientPartnerMatch && ['PATCH', 'DELETE'].includes(method)) {
+      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
+      const id = decodeURIComponent(clientPartnerMatch[1]);
+      const current = await getRecord('clientPartners', id);
+      if (!current) return json(res, 404, { error: 'Partner not found.' });
+
+      if (method === 'DELETE') {
+        await deleteRecord('clientPartners', id);
+        await logActivity(user, 'deleted', 'client_partner', id, { name: current.name });
+        return json(res, 200, { ok: true });
+      }
+
+      const body = await readBody(req);
+      const updated = { ...current, updatedAt: new Date().toISOString(), updatedBy: user.email };
+      if (body.name !== undefined) updated.name = clean(body.name, 160);
+      if (body.alt !== undefined) updated.alt = clean(body.alt, 300);
+      if (body.image !== undefined) {
+        const image = clean(body.image, 800);
+        if (!/^\/api\/uploads\/[a-f0-9-]{20,80}$/i.test(image)) {
+          return json(res, 400, { error: 'Choose a logo uploaded to the media library.' });
+        }
+        updated.image = image;
+      }
+      if (body.active !== undefined) updated.active = body.active === true;
+      if (body.priority !== undefined) {
+        const priority = Number(body.priority);
+        if (!Number.isFinite(priority)) return json(res, 400, { error: 'Invalid priority.' });
+        updated.priority = priority;
+      }
+      if (body.publishAt !== undefined) updated.publishAt = clean(body.publishAt, 80);
+      if (body.unpublishAt !== undefined) updated.unpublishAt = clean(body.unpublishAt, 80);
+
+      const validDate = value => !value || Number.isFinite(new Date(value).getTime());
+      if (!validDate(updated.publishAt) || !validDate(updated.unpublishAt)) {
+        return json(res, 400, { error: 'Invalid schedule date.' });
+      }
+      if (updated.publishAt && updated.unpublishAt && new Date(updated.unpublishAt) <= new Date(updated.publishAt)) {
+        return json(res, 400, { error: 'Unpublish date must be after publish date.' });
+      }
+      if (!updated.name || !updated.image) {
+        return json(res, 400, { error: 'Partner name and logo are required.' });
+      }
+
+      await putRecord('clientPartners', updated);
+      await logActivity(user, 'updated', 'client_partner', id, { name: updated.name });
+      return json(res, 200, { partner: updated });
+    }
     if (method === 'GET' && pathname === '/api/admin/site-images') {
       if (!canContent) return json(res,403,{error:'Content management permission required.'});
       const manifest = readJsonFile(SITE_IMAGE_MANIFEST, []);
