@@ -117,3 +117,8 @@ body .global-intro-copy > .global-intro-actions { margin-top: 0 !important; }
 
 
 
+
+
+/* DEFINITIVE HOMEPAGE BROCHURE SPACING FIX */
+body .global-intro-copy > .global-intro-actions { padding-top: 50px !important; margin-top: 0 !important; }
+
