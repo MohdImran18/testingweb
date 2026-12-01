@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 
 <html lang="en">
 <head>
@@ -777,26 +777,26 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 <a class="nav-link" href="products.html">Products</a>
 <a class="nav-link" href="blog.html">Blog &amp; News</a>
 <a class="nav-link active" href="contact.html">Contact</a>
-<a class="mobile-nav-cta" href="contact.html#contact-form">Discuss Your Project <span>â†—</span></a>
+<a class="mobile-nav-cta" href="contact.html#contact-form">Discuss Your Project <span>↗</span></a>
 </nav>
-<a class="nav-cta" href="contact.html#contact-form">Discuss Your Project <span aria-hidden="true">â†—</span></a>
-<button aria-expanded="false" aria-label="Open navigation" class="menu" id="globalMenuToggle" type="button">â˜°</button>
+<a class="nav-cta" href="contact.html#contact-form">Discuss Your Project <span aria-hidden="true">↗</span></a>
+<button aria-expanded="false" aria-label="Open navigation" class="menu" id="globalMenuToggle" type="button">☰</button>
 </div>
 </header>
 <main>
-<div class="container breadcrumb"><a href="index.html#home">Home</a><span>â€º</span>Contact Us</div>
+<div class="container breadcrumb"><a href="index.html#home">Home</a><span>›</span>Contact Us</div>
 <section class="contact-hero contact-combined" id="top">
   <div class="container contact-hero-grid contact-combined-grid">
     <div class="contact-process-content">
       <div class="section-head">
         <div class="kicker">YOUR PROJECT, OUR PROCESS</div>
-        <h2>Letâ€™s find the right solution for your waterway.</h2>
+        <h2>Let’s find the right solution for your waterway.</h2>
         <p>Every site has its own operational needs. We work with you to understand the challenge and identify a practical Clearbot solution for your location.</p>
       </div>
 
     </div>
     <div class="contact-form-card" id="contact-form">
-<div class="form-heading"><div><h2>Talk to our team</h2><p>Share a few details and tell us what youâ€™re looking to achieve.</p></div></div>
+<div class="form-heading"><div><h2>Talk to our team</h2><p>Share a few details and tell us what you’re looking to achieve.</p></div></div>
 <form class="contact-form" data-enquiry-form="website" data-enquiry-type="contact" id="clearbotContactForm">
 <div class="field"><label for="fullName">Full Name <em>*</em></label><input autocomplete="name" id="fullName" maxlength="120" name="Full Name" placeholder="Your full name" required="" type="text"/></div>
 <div class="field"><label for="businessEmail">Business Email <em>*</em></label><input autocomplete="email" id="businessEmail" maxlength="254" name="Business Email" placeholder="name@company.com" required="" type="email"/></div>
@@ -853,7 +853,7 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
   <textarea id="suggestions" name="Suggestions / Additional details" rows="4" placeholder="Any comments or suggestions?"></textarea>
 </div>
 <div class="form-feedback" id="formFeedback" role="status" aria-live="polite" aria-atomic="true"></div>
-<div class="form-submit"><button class="btn btn-primary" type="submit">Send enquiry â†—</button><small>Your enquiry is submitted securely to our team. We will contact you using the details provided.</small></div>
+<div class="form-submit"><button class="btn btn-primary" type="submit">Send enquiry ↗</button><small>Your enquiry is submitted securely to our team. We will contact you using the details provided.</small></div>
 </form>
 </div>
 </div>
@@ -905,9 +905,9 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 <script id="clear-robotics-global-navigation">(function(){
  const nav=document.getElementById('navlinks');
  const menu=document.getElementById('globalMenuToggle');
- if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'Ã—':'â˜°';});}
+ if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'Ã—':'☰';});}
  document.querySelectorAll('.nav-products-toggle,.nav-insights-toggle').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();const wrap=btn.closest('.nav-dropdown');const open=wrap.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));}));
  document.addEventListener('click',e=>{document.querySelectorAll('.nav-dropdown.open').forEach(w=>{if(!w.contains(e.target)){w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');}});});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='â˜°';}}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='☰';}}});
 })();</script></body>
 </html>
