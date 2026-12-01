@@ -1404,4 +1404,52 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 });
 </script>
+
+<script data-global-mobile-menu-fix>
+(function () {
+  const button = document.getElementById("globalMenuToggle");
+  const nav = document.getElementById("navlinks");
+  const header = document.querySelector(".site-header");
+
+  if (!button || !nav || !header) return;
+
+  function closeMenu() {
+    nav.classList.remove("open");
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", "Open navigation");
+    button.textContent = "\u2630";
+  }
+
+  function toggleMenu() {
+    const isOpen = nav.classList.toggle("open");
+    button.setAttribute("aria-expanded", String(isOpen));
+    button.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+    button.textContent = isOpen ? "\u2715" : "\u2630";
+  }
+
+  button.addEventListener("click", function (event) {
+    event.stopPropagation();
+    toggleMenu();
+  });
+
+  nav.addEventListener("click", function (event) {
+    if (event.target.closest("a")) closeMenu();
+  });
+
+  document.addEventListener("click", function (event) {
+    if (!header.contains(event.target)) closeMenu();
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      closeMenu();
+      button.focus();
+    }
+  });
+
+  window.addEventListener("resize", function () {
+    if (window.innerWidth > 1100) closeMenu();
+  });
+})();
+</script>
 </body></html>
