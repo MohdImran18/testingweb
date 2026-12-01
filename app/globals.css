@@ -251,3 +251,15 @@ a[href^="tel:" i],
 .global-intro-actions .global-intro-link {
   margin-top: 0;
 }
+/* Fix enquiry form field and placeholder visibility across all pages */
+.cb-global-contact input,
+.cb-global-contact textarea {
+  background: #fff !important;
+  color: #163b4b !important;
+}
+
+.cb-global-contact input::placeholder,
+.cb-global-contact textarea::placeholder {
+  color: #667985 !important;
+  opacity: 1 !important;
+}
