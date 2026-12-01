@@ -400,7 +400,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       if (form.querySelector('textarea, [name="comments"]')) return;
       const field = document.createElement("label");
       field.className = "cb-comment-suggestion-field";
-      field.innerHTML = '<span>Any comments or suggestions? <small>(Optional)</small></span><textarea name="comments" rows="3" maxlength="3000" placeholder="Share any comments, additional requirements or suggestions for our team."></textarea>';
+      field.innerHTML = '<textarea name="comments" rows="3" maxlength="3000" placeholder="Any comments or suggestions?"></textarea>';
       const submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
       if (submitButton && submitButton.parentNode) {
         submitButton.parentNode.insertBefore(field, submitButton);
