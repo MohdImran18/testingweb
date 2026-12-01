@@ -980,38 +980,7 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 <section class="project-detail-stats"><div class="container"><div class="project-detail-stat-grid"><div class="project-detail-stat"><strong>~260 tonnes</strong><span>Water hyacinth collected · published project highlight</span></div><div class="project-detail-stat"><strong>Alligator Neo Harvester</strong><span>Clearbot platform</span></div><div class="project-detail-stat"><strong>Veolia Hong Kong</strong><span>Project partner</span></div></div></div></section>
 <section class="project-overview"><div class="container project-overview-grid"><div><div class="kicker">Project overview</div><h2>Practical waterway operations. Measurable outcomes.</h2><p>In collaboration with Veolia, we deployed our Alligator Neo Harvester to address dense invasive water hyacinth growth and support restoration of the affected waterway at SENTX Landfill.</p><p>Each deployment is shaped around the waterbody, operating conditions and project objectives. Our team works with local partners to understand site requirements, select an appropriate vessel configuration and support day-to-day operations.</p><div class="project-meta-grid"><div class="project-meta-card"><span>Location</span><strong>SENTX Landfill · Hong Kong</strong></div><div class="project-meta-card"><span>Operation focus</span><strong>Dense water-hyacinth collection and waterway restoration</strong></div><div class="project-meta-card"><span>Platform</span><strong>Alligator Neo Harvester</strong></div><div class="project-meta-card"><span>Project partner</span><strong>Veolia Hong Kong</strong></div></div></div><aside class="project-facts"><h3>Project highlights</h3><ul><li>Approximately 260 tonnes of water hyacinth collected, as reported on the project overview</li><li>The Alligator project page also reports a 3,000 m² operating area cleared in two weeks</li><li>Project partner: Veolia Hong Kong</li></ul><div aria-label="Project video and related project information" class="project-source-actions"><a class="project-action project-video-link" href="https://www.youtube.com/watch?v=xQl9Pyccj_M" rel="noopener noreferrer" target="_blank">Watch project video</a><a class="project-action project-feature-link" href="https://www.clearbot.org/new-projects/clearbot-algae-removal-may-2028" rel="noopener noreferrer" target="_blank">Read the project story</a></div></aside></div></section>
 <section class="project-detail-cta"><div class="container"><div class="project-detail-cta-inner"><div><div class="eyebrow">Have a similar challenge?</div><h2>Let’s plan your next waterway project.</h2><p>Tell us about your waterbody, operational goals and site conditions. Our team can help identify a suitable Clearbot platform and deployment approach.</p></div><a class="btn btn-light" href="contact.html#contact-form">Talk to our team ↗</a></div></div></section>
-<section class="content-section cb-project-video"><div class="container"><div class="section-heading"><span class="section-kicker">PROJECT VIDEO</span><h2>See this deployment in action.</h2></div><div class="cb-video-frame"><iframe allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen="" loading="lazy" src="https://www.youtube-nocookie.com/embed/xQl9Pyccj_M" title="Project Sentx Landfill Hong Kong project video"></iframe></div></div></section><section class="cb-project-enquiry" id="project-enquiry">
- <div class="cb-enquiry-inner">
-  <div class="cb-eyebrow">LET'S WORK TOGETHER</div>
-  <h2>Tell us about your waterway project</h2>
-  <p class="cb-intro">Share your requirements with our team. We’ll get in touch to discuss how Clearbot can support your project.</p>
-  <form class="cb-project-enquiry-form">
-   <div class="cb-form-grid">
-    <div class="cb-field">
-     <label for="cb-project-name">Full name *</label>
-     <input id="cb-project-name" name="name" type="text" autocomplete="name" required>
-    </div>
-    <div class="cb-field">
-     <label for="cb-project-email">Business email *</label>
-     <input id="cb-project-email" name="email" type="email" autocomplete="email" required>
-    </div>
-    <div class="cb-field">
-     <label for="cb-project-phone">Phone number *</label>
-     <input id="cb-project-phone" name="phone" type="tel" autocomplete="tel" required>
-    </div>
-    <div class="cb-field cb-field-full">
-     <label for="cb-project-comments">Any comments or suggestions? (Optional)</label>
-     <textarea id="cb-project-comments" name="comments" placeholder="Tell us more about your project..."></textarea>
-    </div>
-    <div class="cb-honeypot" aria-hidden="true">
-     <label>Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label>
-    </div>
-   </div>
-   <button type="submit">Send enquiry</button>
-   <p class="cb-form-status" role="status" aria-live="polite"></p>
-  </form>
- </div>
-</section><!-- PROJECT-ENQUIRY-HTML-START -->
+<section class="content-section cb-project-video"><div class="container"><div class="section-heading"><span class="section-kicker">PROJECT VIDEO</span><h2>See this deployment in action.</h2></div><div class="cb-video-frame"><iframe allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen="" loading="lazy" src="https://www.youtube-nocookie.com/embed/xQl9Pyccj_M" title="Project Sentx Landfill Hong Kong project video"></iframe></div></div></section><!-- PROJECT-ENQUIRY-HTML-START -->
 <section class="cb-project-enquiry" id="project-enquiry">
   <p class="cb-eyebrow">START A CONVERSATION</p>
   <h2>Tell us about your waterway project.</h2>
@@ -1152,56 +1121,7 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
   }
 })();
 </script>
-<script id="cb-project-enquiry-script">
-(function(){
- document.querySelectorAll(".cb-project-enquiry-form").forEach(function(form){
-  form.addEventListener("submit",async function(event){
-   event.preventDefault();
-   var button=form.querySelector('button[type="submit"]');
-   var status=form.querySelector(".cb-form-status");
-   var data=new FormData(form);
-   if(data.get("website")) return;
-   var name=String(data.get("name")||"").trim();
-   var email=String(data.get("email")||"").trim();
-   var phone=String(data.get("phone")||"").trim();
-   var comments=String(data.get("comments")||"").trim();
-   var projectTitle=document.querySelector("h1")?.textContent?.trim()||document.title;
-   button.disabled=true;
-   button.textContent="Sending...";
-   status.textContent="";
-   try{
-    var response=await fetch("/api/enquiries",{
-     method:"POST",
-     headers:{"Content-Type":"application/json","Accept":"application/json"},
-     body:JSON.stringify({
-      name:name,email:email,phone:phone,
-      useCase:"Project enquiry - "+projectTitle,
-      comments:comments,
-      message:comments||("Enquiry about "+projectTitle),
-      source:"website",
-      sourcePage:window.location.pathname,
-      formType:"project-enquiry",
-      formFields:{
-       name:name,email:email,phone:phone,comments:comments,
-       project:projectTitle
-      }
-     })
-    });
-    var result=await response.json().catch(function(){return {};});
-    if(!response.ok) throw new Error(result.message||result.error||"Unable to submit enquiry. Please try again.");
-    status.textContent="Thank you! Your enquiry has been submitted successfully.";
-    form.reset();
-   }catch(error){
-    status.textContent=error.message||"Something went wrong. Please try again.";
-    status.style.color="#b42318";
-   }finally{
-    button.disabled=false;
-    button.textContent="Send enquiry";
-   }
-  });
- });
-})();
-</script><!-- PROJECT-ENQUIRY-JS-START -->
+<!-- PROJECT-ENQUIRY-JS-START -->
 <script>
 (function(){
   var form=document.getElementById("cb-project-enquiry-form");
