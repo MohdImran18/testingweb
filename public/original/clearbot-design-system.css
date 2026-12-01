@@ -109,3 +109,9 @@ body .section, body section.content-section {
 /* HOMEPAGE BROCHURE BUTTON SPACING */
 body .global-intro-copy > .global-intro-actions { margin-top: 24px !important; }
 
+
+
+/* FIX: GAP BETWEEN HOMEPAGE INTRO TEXT AND BROCHURE BUTTON */
+body .global-intro-copy > p { margin-bottom: 24px !important; }
+body .global-intro-copy > .global-intro-actions { margin-top: 0 !important; }
+
