@@ -104,7 +104,8 @@ body .section, body section.content-section {
   }
 }
 
-/* DOWNLOAD-BROCHURE-SPACING */
-body a[href*='brochure' i], body .btn-download { display: inline-flex; margin-top: 24px !important; }
-/* END-DOWNLOAD-BROCHURE-SPACING */
+
+
+/* HOMEPAGE BROCHURE BUTTON SPACING */
+body .global-intro-copy > .global-intro-actions { margin-top: 24px !important; }
 
