@@ -387,7 +387,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
           <form id="cb-page-contact-form" data-enquiry-form="website" data-enquiry-type="page-contact">
             <label><span>Full name</span><input name="Full Name" type="text" autocomplete="name" placeholder="Your full name" required></label>
             <label><span>Business email</span><input name="Business Email" type="email" autocomplete="email" placeholder="name@company.com" required></label>
-            <label><span>Phone number</span><input name="Phone Number" type="tel" autocomplete="tel" placeholder="Include country code" required></label>
+            <label><span>Phone number</span><input name="Phone Number" type="tel" autocomplete="tel" placeholder="Enter phone number" required></label>
             <button type="submit">Send enquiry ↗</button>
           </form>
         </div>`;
@@ -400,7 +400,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       if (form.querySelector('textarea, [name="comments"]')) return;
       const field = document.createElement("label");
       field.className = "cb-comment-suggestion-field";
-      field.innerHTML = '<span>Any comments or suggestions? <small>(Optional)</small></span><textarea name="comments" rows="3" maxlength="3000" placeholder="Share any additional comments, questions or suggestions..."></textarea>';
+      field.innerHTML = '<span>Any comments or suggestions? <small>(Optional)</small></span><textarea name="comments" rows="3" maxlength="3000" placeholder="Share any comments, additional requirements or suggestions for our team."></textarea>';
       const submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
       if (submitButton && submitButton.parentNode) {
         submitButton.parentNode.insertBefore(field, submitButton);
