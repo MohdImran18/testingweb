@@ -514,6 +514,119 @@ async function handleApi(req, res, url) {
       await logActivity(user, 'updated', 'client_partner', id, { name: updated.name });
       return json(res, 200, { partner: updated });
     }
+    if (method === 'POST' && pathname === '/api/admin/client-partners/import-originals') {
+      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
+      if (!useDatabase) return json(res, 409, { error: 'Original logo import requires PostgreSQL storage. No records were changed.' });
+
+      const originals = [
+        { id: 'legacy-client-logo-01', name: 'Client Partner 1', filename: '13-01-01.png', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/68930ea746cc496e4f63efb3_13-01-01.png' },
+        { id: 'legacy-client-logo-02', name: 'Client Partner 2', filename: '1.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191a1c1100344b38e82df2_1.svg' },
+        { id: 'legacy-client-logo-03', name: 'Client Partner 3', filename: '2.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191c57ce9037c17715931d_2.svg' },
+        { id: 'legacy-client-logo-04', name: 'Client Partner 4', filename: '3.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191c628ddd5db18269b23c_3.svg' },
+        { id: 'legacy-client-logo-05', name: 'Client Partner 5', filename: '4.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191c728a76da7c1f663b60_4.svg' },
+        { id: 'legacy-client-logo-06', name: 'Client Partner 6', filename: '5.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191c84c9229c2a57926d74_5.svg' },
+        { id: 'legacy-client-logo-07', name: 'Gaya', filename: 'Gaya.png', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/695362245b5f2edd6cb3aef1_Gaya.png' },
+        { id: 'legacy-client-logo-08', name: 'SVM', filename: 'SVM.png', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/695363207de4841a1d799d03_SVM.png' },
+        { id: 'legacy-client-logo-09', name: 'Willowood', filename: 'Willowood.png', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/695cd9408d0d5707e2b2ff41_Willowood.png' },
+        { id: 'legacy-client-logo-10', name: 'Client Partner 10', filename: '6.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191cb98abeb6c6f909bc68_6.svg' },
+        { id: 'legacy-client-logo-11', name: 'Client Partner 11', filename: '7.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191cc70d9854c8638b8a5e_7.svg' },
+        { id: 'legacy-client-logo-12', name: 'Client Partner 12', filename: '8.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191cd2cdfb4b348383b82f_8.svg' },
+        { id: 'legacy-client-logo-13', name: 'Client Partner 13', filename: '9.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191cdcce9037c17716116c_9.svg' },
+        { id: 'legacy-client-logo-14', name: 'Client Partner 14', filename: '11.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191cf18ddd5db18269b23c_11.svg' },
+        { id: 'legacy-client-logo-15', name: 'Client Partner 15', filename: '12.svg', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/67191d046614055a61d969d7_12.svg' },
+        { id: 'legacy-client-logo-16', name: 'Amrut', filename: 'Amrut.png', url: 'https://cdn.prod.website-files.com/61a489c699dcac373eae3b8b/69536288fc2a278fa09785b9_Amrut.png' }
+      ];
+
+      const imported = [];
+      const skipped = [];
+      const failed = [];
+
+      for (let index = 0; index < originals.length; index++) {
+        const item = originals[index];
+        let mediaId = null;
+
+        try {
+          if (await getRecord('clientPartners', item.id)) {
+            skipped.push(item.id);
+            continue;
+          }
+
+          const response = await fetch(item.url, {
+            redirect: 'error',
+            signal: AbortSignal.timeout(15000),
+            headers: { Accept: 'image/png,image/svg+xml' }
+          });
+
+          if (!response.ok) throw new Error(`CDN returned HTTP ${response.status}`);
+
+          const mime = (response.headers.get('content-type') || '')
+            .split(';')[0].trim().toLowerCase();
+
+          if (!['image/png', 'image/svg+xml'].includes(mime)) {
+            throw new Error(`Unsupported image type: ${mime || 'unknown'}`);
+          }
+
+          const contentLength = Number(response.headers.get('content-length') || 0);
+          if (contentLength > 2 * 1024 * 1024) throw new Error('Logo exceeds 2 MB');
+
+          const buffer = Buffer.from(await response.arrayBuffer());
+          if (!buffer.length || buffer.length > 2 * 1024 * 1024) {
+            throw new Error('Invalid or oversized logo');
+          }
+
+          mediaId = crypto.randomUUID();
+
+          await pool.query(
+            'INSERT INTO admin_media(id,filename,mime_type,data) VALUES($1,$2,$3,$4)',
+            [mediaId, item.filename, mime, buffer]
+          );
+
+          const now = new Date().toISOString();
+          const partner = {
+            id: item.id,
+            name: item.name,
+            image: '/api/uploads/' + mediaId,
+            alt: item.name,
+            active: true,
+            priority: (index + 1) * 10,
+            publishAt: '',
+            unpublishAt: '',
+            createdAt: now,
+            updatedAt: now,
+            origin: 'legacy-homepage',
+            updatedBy: user.email
+          };
+
+          const inserted = await pool.query(
+            'INSERT INTO admin_records(id,collection,data,updated_at) VALUES($1,$2,$3::jsonb,NOW()) ON CONFLICT(id) DO NOTHING RETURNING id',
+            [partner.id, 'clientPartners', JSON.stringify(partner)]
+          );
+
+          if (!inserted.rowCount) {
+            await pool.query('DELETE FROM admin_media WHERE id=$1', [mediaId]);
+            skipped.push(item.id);
+            continue;
+          }
+
+          imported.push(item.id);
+        } catch (error) {
+          if (mediaId) {
+            try { await pool.query('DELETE FROM admin_media WHERE id=$1', [mediaId]); } catch {}
+          }
+          failed.push({
+            id: item.id,
+            error: String(error?.message || error).slice(0, 180)
+          });
+        }
+      }
+
+      return json(res, 200, {
+        imported: imported.length,
+        skipped: skipped.length,
+        failed: failed.length,
+        errors: failed
+      });
+    }
     if (method === 'GET' && pathname === '/api/admin/site-images') {
       if (!canContent) return json(res,403,{error:'Content management permission required.'});
       const manifest = readJsonFile(SITE_IMAGE_MANIFEST, []);

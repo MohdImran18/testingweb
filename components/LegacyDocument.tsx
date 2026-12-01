@@ -320,6 +320,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       img.classList.add("cb-image-fallback");
     };
     const legacyImages = Array.from(document.querySelectorAll<HTMLImageElement>(".legacy-site img"));
+    const managedPartnerImages: HTMLImageElement[] = [];
     legacyImages.forEach((img) => img.addEventListener("error", imageFallback));
 
     // Apply admin-managed image replacements to every authored image slot.
@@ -374,7 +375,60 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
     // Keep a short contact form directly on every legacy page, not only Contact.
     const legacyRoot = document.querySelector<HTMLElement>(".legacy-site");
     const cleanupHeroCarousel = legacyRoot ? installLegacyHeroCarousel(legacyRoot) : undefined;
-    const cleanupClientLogoMarquee = legacyRoot ? installClientLogoMarquee(legacyRoot) : undefined;
+    let cleanupClientLogoMarquee = legacyRoot ? installClientLogoMarquee(legacyRoot) : undefined;
+
+    void fetch("/api/public/client-partners", { credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() : null)
+      .then(async (result) => {
+        if (cancelled || !Array.isArray(result?.partners) || !result.partners.length || !legacyRoot) return;
+
+        const grid = legacyRoot.querySelector<HTMLElement>(".client-logo-grid");
+        if (!grid) return;
+
+        const fragment = document.createDocumentFragment();
+        const images: HTMLImageElement[] = [];
+
+        for (const partner of result.partners) {
+          if (!partner || typeof partner.image !== "string" || !partner.image) continue;
+
+          const item = document.createElement("div");
+          item.className = "client-logo";
+
+          const img = document.createElement("img");
+          img.alt = String(partner.alt || partner.name || "Client partner logo");
+          img.src = partner.image;
+          img.addEventListener("error", imageFallback);
+          managedPartnerImages.push(img);
+          images.push(img);
+          item.appendChild(img);
+
+          const fallback = document.createElement("span");
+          fallback.className = "logo-fallback";
+          fallback.textContent = "CLIENT PARTNER";
+          item.appendChild(fallback);
+
+          fragment.appendChild(item);
+        }
+
+        if (!images.length || cancelled) return;
+
+        cleanupClientLogoMarquee?.();
+        cleanupClientLogoMarquee = undefined;
+        grid.replaceChildren(fragment);
+
+        await Promise.all(
+          images.map((img) =>
+            typeof img.decode === "function"
+              ? img.decode().catch(() => undefined)
+              : Promise.resolve()
+          )
+        );
+
+        if (!cancelled) {
+          cleanupClientLogoMarquee = installClientLogoMarquee(legacyRoot);
+        }
+      })
+      .catch(() => {});
     if (legacyRoot && !legacyRoot.querySelector("form")) {
       const section = document.createElement("section");
       section.className = "cb-global-contact";
@@ -593,6 +647,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       cleanupHeroCarousel?.();
       cleanupClientLogoMarquee?.();
       legacyImages.forEach((img) => img.removeEventListener("error", imageFallback));
+      managedPartnerImages.forEach((img) => img.removeEventListener("error", imageFallback));
       document.removeEventListener("submit", submitEnquiry, true);
       addedBlogNodes.forEach((node) => node.remove());
       nodes.forEach((node) => node.remove());

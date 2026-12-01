@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import "./admin.css";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -189,6 +189,25 @@ export default function AdminPage() {
   async function addCategory(e:FormEvent){e.preventDefault();if(!categoryName.trim())return;try{const r=await api<{category:Category}>("/api/admin/categories",{method:"POST",body:JSON.stringify({name:categoryName})});setCategories(prev=>[r.category,...prev]);setCategoryName("");setNotice("Category added.");}catch(e){setError((e as Error).message);}}
   async function uploadImage(file?:File){if(!file)return;setBusy(true);setError("");try{const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Could not read image."));reader.readAsDataURL(file);});const r=await api<{url:string}>("/api/admin/uploads",{method:"POST",body:JSON.stringify({filename:file.name,dataUrl})});setBlog(prev=>({...prev,featuredImage:r.url,imageAlt:prev.imageAlt||file.name.replace(/\.[^.]+$/,"")}));setNotice("Image uploaded.");}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
 
+  async function importOriginalPartners(){
+    if(!window.confirm("Import missing original homepage logos? Existing partner records will not be changed.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{imported:number;skipped:number;failed:number;errors?:{id:string;error:string}[]}>(
+        "/api/admin/client-partners/import-originals",
+        {method:"POST"}
+      );
+      const refreshed = await api<{partners:ClientPartner[]}>("/api/admin/client-partners");
+      setPartners(refreshed.partners);
+      setNotice(`Original logos imported: ${result.imported}; already present: ${result.skipped}; failed: ${result.failed}.`);
+      if(result.errors?.length) setError(result.errors.slice(0,3).map(item=>`${item.id}: ${item.error}`).join(" | "));
+    } catch(err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function editPartner(item:ClientPartner){setPartner({...item});setEditingPartner(true);}
   async function savePartner(e:FormEvent){
     e.preventDefault();
@@ -462,7 +481,10 @@ export default function AdminPage() {
       {section==="partners"&&canContent&&<>
         <div className="cb-admin-toolbar">
           <div className="cb-admin-toolbar-copy"><b>Clients & Project Partners <span>{partners.length} managed logos</span></b><small>Manage homepage partner logos, display order and scheduled visibility. Existing homepage logos remain as fallback when no managed logos are live.</small></div>
-          <button className="cb-admin-primary" onClick={()=>{setPartner(emptyPartner());setEditingPartner(true);}}><Plus size={16}/> Add partner</button>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      <button className="cb-admin-secondary compact" disabled={busy} onClick={importOriginalPartners}><ArrowDownToLine size={15}/> Import original logos</button>
+      <button className="cb-admin-primary" onClick={()=>{setPartner(emptyPartner());setEditingPartner(true);}}><Plus size={16}/> Add partner</button>
+    </div>
         </div>
         {editingPartner&&<form className="cb-admin-card" onSubmit={savePartner} style={{display:"grid",gap:14,marginBottom:20}}>
           <div className="cb-admin-card-heading"><div><h3>{partner.id?"Edit client / partner":"Add client / partner"}</h3><p>Upload a logo and set when it should appear on the homepage.</p></div><button type="button" className="cb-admin-icon-button" onClick={()=>setEditingPartner(false)}><X/></button></div>
