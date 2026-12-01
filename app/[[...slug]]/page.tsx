@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
     const result = await apiJson(`/api/public/blog/${encodeURIComponent(slug.slice(1).join('/'))}`);
     blog = result?.blog || null;
   }
-  const legacy = slug.length && slug[slug.length - 1].endsWith('.html') ? await getPage(slug[slug.length - 1]) : (!slug.length ? await getPage('index.html') : null);
+  const legacy = await getPage(slug.length ? `${slug.join('/')}.html` : 'index.html');
   const title = seo?.title || blog?.seo?.title || blog?.title || legacy?.title || 'Clear Robotics | Cleaner Waterways for a Healthier Planet';
   const description = seo?.description || blog?.seo?.description || blog?.excerpt || legacy?.description || 'Unmanned electric and solar-powered waterway-cleanup vessels, aquatic weed collection and smart marine operations.';
   const canonical = seo?.canonical || undefined;
@@ -74,7 +74,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
 
 export default async function Page({ params }: { params: Promise<{ slug?: string[] }> }) {
   const { slug = [] } = await params;
-  if (slug.length === 1 && slug[0] === 'news.html') redirect('/blog.html');
+  if (slug.length === 1 && slug[0] === 'news.html') redirect('/blog');
+  if (slug.length === 1 && slug[0] === 'news') redirect('/blog');
   if (slug.length >= 2 && slug[0] === 'blog') {
     const result = await apiJson(`/api/public/blog/${encodeURIComponent(slug.slice(1).join('/'))}`);
     const blog = result?.blog;
@@ -93,7 +94,7 @@ export default async function Page({ params }: { params: Promise<{ slug?: string
       <footer className="cb-published-blog-footer">© {new Date().getFullYear()} Clear Robotics · Cleaner Waterways for a Healthier Planet</footer>
     </main>;
   }
-  const file = slug.length ? slug.join('/') : 'index.html';
+  const file = slug.length ? `${slug.join('/')}.html` : 'index.html';
   const page = await getPage(file);
   if (!page) { notFound(); throw new Error('Requested website page was not found.'); }
   return <LegacyDocument {...page}/>;
