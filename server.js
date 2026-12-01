@@ -42,7 +42,14 @@ function json(res, status, payload, extraHeaders = {}) {
 }
 function clean(value, max = 1000) { return String(value ?? '').trim().slice(0, max); }
 function safeSlug(value) { return clean(value, 180).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-function safeContentUrl(value) { const url = clean(value, 1200); if (!url) return ''; return /^(https?:\/\/|\/(?!\/)|[a-z0-9][a-z0-9._/-]*(?:[?#][^<>\"']*)?)$/i.test(url) ? url : ''; }
+function safeContentUrl(value) {
+  const url = clean(value, 1200);
+  if (!url) return '';
+  if (/^https?:\/\/[^\s<>"']+$/i.test(url)) return url;
+  if (/^\/(?!\/)[^\s<>"']*$/.test(url)) return url;
+  if (/^[a-z0-9][a-z0-9._/-]*(?:[?#][^<>"']*)?$/i.test(url)) return url;
+  return '';
+}
 function readBody(req, maxBytes = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let body = ''; let failed = false;
