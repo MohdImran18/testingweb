@@ -122,3 +122,13 @@ body .global-intro-copy > .global-intro-actions { margin-top: 0 !important; }
 /* DEFINITIVE HOMEPAGE BROCHURE SPACING FIX */
 body .global-intro-copy > .global-intro-actions { padding-top: 50px !important; margin-top: 0 !important; }
 
+
+/* Shared placeholder typography - Contact Us reference */
+body input::placeholder, body textarea::placeholder {
+  font-family: var(--cb-font) !important;
+  font-size: 12px !important;
+  font-weight: inherit !important;
+  color: #9aaab2 !important;
+  opacity: 1 !important;
+}
+

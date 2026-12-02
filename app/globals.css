@@ -263,3 +263,12 @@ a[href^="tel:" i],
   color: #667985 !important;
   opacity: 1 !important;
 }
+ 
+/* Contact Us reference - shared placeholder typography */ 
+.cb-global-contact input::placeholder, .cb-global-contact textarea::placeholder, .assessment-input-wrap input::placeholder, .assessment-input-wrap textarea::placeholder { 
+  font-family: inherit !important; 
+  font-size: 12px !important; 
+  font-weight: inherit !important; 
+  color: #9aaab2 !important; 
+  opacity: 1 !important; 
+}
