@@ -698,10 +698,10 @@ function closeProductDetails(scrollToGallery = true) {
         var isMobilePlayback = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1024);
         video.controls = true; video.muted = true; video.defaultMuted = true; video.playsInline = true;
         video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", "");
-        video.loop = true; video.preload = "metadata"; video.autoplay = !isMobilePlayback;
+        video.loop = true; video.preload = "metadata"; video.autoplay = true;
         video.setAttribute("aria-label", img.alt || "Product video"); if (media.url) video.poster = media.url;
         img.parentNode.replaceChild(video, img); video.src = media.videoUrl; video.load();
-        if (!isMobilePlayback) { var playAttempt = video.play(); if (playAttempt && typeof playAttempt.catch === "function") playAttempt.catch(function () { video.controls = true; video.autoplay = false; }); }
+        { var playAttempt = video.play(); if (playAttempt && typeof playAttempt.catch === "function") playAttempt.catch(function () { video.controls = true; video.autoplay = false; }); }
       });
     })
     .catch(function (error) {
@@ -717,11 +717,7 @@ function closeProductDetails(scrollToGallery = true) {
  document.addEventListener('click',e=>{document.querySelectorAll('.nav-dropdown.open').forEach(w=>{if(!w.contains(e.target)){w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');}});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open','mobile-open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Open navigation');menu.textContent='☰';}}});
 })();</script>
-<style id=CB_PRODUCTS_TYPOGRAPHY_MATCH_V1>
-body{font-family:var(--cb-font)!important}
-body p,body li,body .product-copy,body .intro p,body .section-title p,body .final-cta p,body details p{font-family:var(--cb-font)!important;font-size:16px!important;font-weight:400;line-height:1.7!important;letter-spacing:normal}
-@media(max-width:768px){body p,body li,body .product-copy,body .intro p,body .section-title p,body .final-cta p,body details p{font-size:15px!important;line-height:1.7!important}}
-</style>
+<style id=CB_PRODUCTS_TYPOGRAPHY_MATCH_V2>body,body button,body input,body select,body textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important}body h1{font-size:clamp(42px,5vw,68px)!important;line-height:1.08!important;font-weight:800!important}body h2{font-size:clamp(29px,3.2vw,40px)!important;line-height:1.16!important;font-weight:800!important}body h3{font-size:clamp(17px,1.7vw,21px)!important;line-height:1.3!important;font-weight:700!important}body p,body li{font-size:16px!important;line-height:1.55!important;font-weight:400!important}@media(max-width:767px){body h1{font-size:clamp(34px,9vw,44px)!important}body h2{font-size:clamp(26px,7vw,32px)!important}body h3{font-size:18px!important}body p,body li{font-size:15px!important;line-height:1.55!important}}</style>
 <script id="cb-fix-discuss-cta-icon">document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll("a").forEach(function(a){if(a.textContent.replace(/\\s+/g," ").trim().includes("Discuss Your Project")){a.querySelectorAll("span").forEach(function(e){if(e.querySelector("svg")||/^[↗→←↘]$/.test(e.textContent.trim()))e.remove();});}});});</script></body></html>
 
 
