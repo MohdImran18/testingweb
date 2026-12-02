@@ -42,7 +42,7 @@ a{text-decoration:none;color:inherit}
 .product-grid{display:grid;grid-template-columns:1fr 1fr;gap:55px;align-items:center}
 .product:nth-child(even) .product-image{order:2}
 .product-image{border-radius:22px;overflow:hidden;background:#dce9ec;box-shadow:0 20px 50px #092c3b18}
-.product-image img{width:100%;height:390px;object-fit:cover;display:block}.product-image video{width:100%;height:390px;object-fit:cover;display:block;background:#092c3b}
+.product-image img{width:100%;height:390px;object-fit:cover;display:block}
 .number{font-size:11px;color:#07939b;font-weight:900;letter-spacing:.16em}
 .product h2{font-size:clamp(34px,4vw,52px);line-height:1.06;letter-spacing:-.045em;margin:12px 0}
 .product-copy{font-size:15px;line-height:1.9;color:var(--muted)}
@@ -80,7 +80,7 @@ details p{color:var(--muted);font-size:13px;line-height:1.8}
 .final-cta p{color:#c2d9df;line-height:1.8}
 footer{background:#031c29;color:#b7cbd1;padding:30px 0;font-size:12px}
 footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-@media(max-width:800px){.hero-grid,.product-grid{grid-template-columns:1fr;gap:30px}.product:nth-child(even) .product-image{order:0}.hero-art img,.product-image img,.product-image video{height:270px}.site-header .links#navlinks{display:none}.site-header .menu{display:flex}.navcta{display:none}.product{padding:55px 0}.hero{padding:65px 0}.container{width:calc(100% - 36px)}}
+@media(max-width:800px){.hero-grid,.product-grid{grid-template-columns:1fr;gap:30px}.product:nth-child(even) .product-image{order:0}.hero-art img,.product-image img{height:270px}.navlinks{display:none}.menu{display:block}.navcta{display:none}.product{padding:55px 0}.hero{padding:65px 0}.container{width:calc(100% - 36px)}}
 </style>
 <style>
 /* PREMIUM FOUR-PRODUCT CARD GALLERY */
@@ -188,13 +188,12 @@ footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:
   object-fit: cover;
   display: block;
 }
-.product.product-expanded .product-image video{width:100%;height:390px;object-fit:cover;display:block;background:#092c3b}
 @media (max-width: 800px) {
   .product.product-expanded > .container.product-grid {
     grid-template-columns: 1fr;
     gap: 30px;
   }
-  .product.product-expanded .product-image img,.product.product-expanded .product-image video { height: 270px; }
+  .product.product-expanded .product-image img { height: 270px; }
 }
 
 .product-close {
@@ -419,8 +418,7 @@ footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:
 }
 </style>
 
-<link rel="stylesheet" href="/original/clearbot-design-system.css">
-<style id="cb-products-header-arrow-fix>.site-header .nav-cta span,.site-header .mobile-nav-cta span{display:inline!important;background:transparent!important;color:#fff!important;border:0!important;box-shadow:none!important;padding:0!important;margin-left:7px!important;font-family:Arial,sans-serif!important;font-size:16px!important;font-weight:400!important;line-height:1!important;font-variant-emoji:text!important}</style></head>
+</head>
 <body>
 <header class="site-header">
 <div class="container nav">
@@ -438,66 +436,66 @@ footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:
 <button aria-expanded="false" aria-label="Open navigation" class="menu" id="globalMenuToggle" type="button">☰</button>
 </div>
 </header>
-<style>@media(max-width:800px){.site-header .links#navlinks.mobile-open{display:flex;position:absolute;top:82px;left:0;right:0;background:white;padding:20px;flex-direction:column;align-items:flex-start;box-shadow:0 15px 30px #092c3b20}}</style>
+<style>@media(max-width:800px){.navlinks.mobile-open{display:flex;position:absolute;top:82px;left:0;right:0;background:white;padding:20px;flex-direction:column;align-items:flex-start;box-shadow:0 15px 30px #092c3b20}}</style>
 <main>
 <section class="hero"><div class="container hero-grid">
 <div><div class="eyebrow">UNMANNED · ELECTRIC · PURPOSE-BUILT</div>
 <h1>One Fleet.<br><span>Four Solutions.</span></h1>
-<p>Explore Clear Robotics unmanned electric vessels, designed for floating waste collection, waterway surveys and aquatic vegetation management across diverse operating environments.</p>
+<p>Explore Clear Robotics’ unmanned electric vessels, designed for floating waste collection, waterway surveys and aquatic vegetation management across diverse operating environments.</p>
 <div class="hero-actions"><a class="btn light" href="#fleet">Explore the Fleet ↓</a><a class="btn outline" href="contact.html#contact-form">Discuss Your Project ↗</a></div></div>
-<div class="hero-art"><img src="/original/assets/unified-products/fetch.jpg" data-cb-image-key="products.html::fetch-hero" alt="Clearbot Fetch Skimmer"></div>
+<div class="hero-art"><img src="assets/unified-products/fetch.jpg" data-cb-image-key="products.html::fetch-skimmer" alt="Clearbot Fetch Skimmer"></div>
 </div></section>
 <section class="intro container" id="fleet"><div class="kicker">OUR PRODUCT RANGE</div><h2>Find the Right Vessel for Your Waterway</h2><p>From compact vessels for confined waterways to high-capacity platforms and aquatic weed harvesters, explore the Clearbot fleet.</p>
-
+<div class="product-nav"><a href="#fetch-skimmer">01 · Fetch Skimmer</a><a href="#class-2">02 · Class 2</a><a href="#class-3">03 · Class 3</a><a href="#alligator-neo">04 · Alligator Neo</a></div>
 </section>
 
 <div class="product-cards container" id="product-cards">
   <article class="product-card">
-    <img src="/original/assets/unified-products/fetch.jpg" data-cb-image-key="products.html::fetch-skimmer" alt="Clearbot Fetch Skimmer">
+    <img src="assets/unified-products/fetch.jpg" data-cb-image-key="products.html::fetch-skimmer" alt="Clearbot Fetch Skimmer">
     <div class="card-content">
       <span class="card-number">01 / COMPACT VESSEL</span>
       <h3>Fetch Skimmer</h3>
       <p>Compact unmanned electric vessel for floating waste collection and waterway surveys.</p>
       <div class="card-tags"><span>Unmanned</span><span>Electric</span><span>Remote Operation</span></div>
-      <button class="card-button" type="button" onclick="toggleProductDetails('fetch-skimmer', this)" aria-expanded="false">View Details &rarr;</button>
+      <button class="card-button" type="button" onclick="toggleProductDetails('fetch-skimmer', this)" aria-expanded="false">View Details ↗</button>
     </div>
   </article>
 
   <article class="product-card">
-    <img src="/original/assets/unified-products/class-2.jpg" data-cb-image-key="products.html::class-2" alt="Clearbot Class 2 Skimmer">
+    <img src="assets/unified-products/class-2.jpg" data-cb-image-key="products.html::class-2" alt="Clearbot Class 2 Skimmer">
     <div class="card-content">
       <span class="card-number">02 / MID-SIZE PLATFORM</span>
       <h3>Class 2 Skimmer</h3>
       <p>Electric collection platform for river, lake and port waste recovery operations.</p>
       <div class="card-tags"><span>Up to 200 kg</span><span>80 kg/hr</span><span>Smart Dashboard</span></div>
-      <button class="card-button" type="button" onclick="toggleProductDetails('class-2', this)" aria-expanded="false">View Details &rarr;</button>
+      <button class="card-button" type="button" onclick="toggleProductDetails('class-2', this)" aria-expanded="false">View Details ↗</button>
     </div>
   </article>
 
   <article class="product-card">
-    <img src="/original/assets/unified-products/class-3.jpg" data-cb-image-key="products.html::class-3" alt="Clearbot Class 3 Skimmer">
+    <img src="assets/unified-products/class-3.jpg" data-cb-image-key="products.html::class-3" alt="Clearbot Class 3 Skimmer">
     <div class="card-content">
       <span class="card-number">03 / HIGH-CAPACITY VESSEL</span>
       <h3>Class 3 Skimmer</h3>
       <p>High-capacity unmanned electric vessel for waste recovery, surveys and monitoring.</p>
       <div class="card-tags"><span>450 kg Carrying</span><span>1,000 kg Towing</span><span>Remote Control</span></div>
-      <button class="card-button" type="button" onclick="toggleProductDetails('class-3', this)" aria-expanded="false">View Details &rarr;</button>
+      <button class="card-button" type="button" onclick="toggleProductDetails('class-3', this)" aria-expanded="false">View Details ↗</button>
     </div>
   </article>
 
   <article class="product-card">
-    <img src="/original/assets/unified-products/alligator.jpg" data-cb-image-key="products.html::alligator-neo" alt="Clearbot Alligator Neo Harvester">
+    <img src="assets/unified-products/alligator.jpg" data-cb-image-key="products.html::alligator-neo" alt="Clearbot Alligator Neo Harvester">
     <div class="card-content">
       <span class="card-number">04 / AQUATIC WEED HARVESTER</span>
       <h3>Alligator Neo</h3>
       <p>Unmanned electric harvester designed for aquatic vegetation and water hyacinth management.</p>
       <div class="card-tags"><span>2 Tonnes Capacity</span><span>2 Cutters</span><span>Electric</span></div>
-      <button class="card-button" type="button" onclick="toggleProductDetails('alligator-neo', this)" aria-expanded="false">View Details &rarr;</button>
+      <button class="card-button" type="button" onclick="toggleProductDetails('alligator-neo', this)" aria-expanded="false">View Details ↗</button>
     </div>
   </article>
 </div>
-<section class="product product-collapsed" id="fetch-skimmer"><div class="container"><button class="product-close" type="button" onclick="closeProductDetails()">&larr; Back to Products</button></div><div class="container product-grid">
-<div class="product-image"><img src="/original/assets/unified-products/fetch.jpg" data-cb-image-key="products.html::fetch-skimmer" alt="Clearbot Fetch Skimmer"></div>
+<section class="product product-collapsed" id="fetch-skimmer"><div class="container"><button class="product-close" type="button" onclick="closeProductDetails()">← Back to Products</button></div><div class="container product-grid">
+<div class="product-image"><img src="assets/unified-products/fetch.jpg" data-cb-image-key="products.html::fetch-skimmer" alt="Clearbot Fetch Skimmer"></div>
 <div><div class="number">01 / COMPACT ELECTRIC VESSEL</div><h2>Clearbot Fetch Skimmer</h2>
 <p class="product-copy">A compact unmanned electric boat designed for floating waste collection and waterway surveys in hard-to-reach areas, including ports and marinas. It supports remote operation, live video feed and environmental monitoring workflows.</p>
 <div class="tags"><span class="tag">UNMANNED</span><span class="tag">100% ELECTRIC</span><span class="tag">REMOTE OPERATION</span><span class="tag">SURVEY SUPPORT</span></div>
@@ -514,8 +512,8 @@ footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:
 <div class="product-actions"><a class="btn" href="contact.html#contact-form">Request a Technical Demo ↗</a></div>
 </div></div></section>
 
-<section class="product product-collapsed" id="class-2"><div class="container"><button class="product-close" type="button" onclick="closeProductDetails()">&larr; Back to Products</button></div><div class="container product-grid">
-<div class="product-image"><img src="/original/assets/unified-products/class-2.jpg" data-cb-image-key="products.html::class-2" alt="Clearbot Class 2 Skimmer"></div>
+<section class="product product-collapsed" id="class-2"><div class="container"><button class="product-close" type="button" onclick="closeProductDetails()">← Back to Products</button></div><div class="container product-grid">
+<div class="product-image"><img src="assets/unified-products/class-2.jpg" data-cb-image-key="products.html::class-2" alt="Clearbot Class 2 Skimmer"></div>
 <div><div class="number">02 / MID-SIZE COLLECTION PLATFORM</div><h2>Clearbot Class 2 Skimmer</h2>
 <p class="product-copy">A smarter unmanned electric platform for floating waste recovery and data-led waterway operations. Designed for river, lake and port environments, with remote operation and dashboard-led monitoring.</p>
 <div class="tags"><span class="tag">UNMANNED</span><span class="tag">ELECTRIC</span><span class="tag">SOLAR CHARGING OPTION</span><span class="tag">SMART DASHBOARD</span></div>
@@ -532,8 +530,8 @@ footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:
 <div class="product-actions"><a class="btn" href="contact.html#contact-form">Request a Technical Demo ↗</a></div>
 </div></div></section>
 
-<section class="product product-collapsed" id="class-3"><div class="container"><button class="product-close" type="button" onclick="closeProductDetails()">&larr; Back to Products</button></div><div class="container product-grid">
-<div class="product-image"><img src="/original/assets/unified-products/class-3.jpg" data-cb-image-key="products.html::class-3" alt="Clearbot Class 3 Skimmer"></div>
+<section class="product product-collapsed" id="class-3"><div class="container"><button class="product-close" type="button" onclick="closeProductDetails()">← Back to Products</button></div><div class="container product-grid">
+<div class="product-image"><img src="assets/unified-products/class-3.jpg" data-cb-image-key="products.html::class-3" alt="Clearbot Class 3 Skimmer"></div>
 <div><div class="number">03 / HIGH-CAPACITY WATERWAY VESSEL</div><h2>Clearbot Class 3 Skimmer</h2>
 <p class="product-copy">A high-capacity unmanned electric vessel for floating waste recovery, hydrographic and draft surveys, and waterway monitoring across ports, harbours, rivers and lakes.</p>
 <div class="tags"><span class="tag">UNMANNED</span><span class="tag">ELECTRIC</span><span class="tag">AI-DRIVEN DATA</span><span class="tag">REMOTE CONTROL</span></div>
@@ -554,8 +552,8 @@ footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:
 <div class="product-actions"><a class="btn" href="contact.html#contact-form">Request a Technical Demo ↗</a></div>
 </div></div></section>
 
-<section class="product product-collapsed" id="alligator-neo"><div class="container"><button class="product-close" type="button" onclick="closeProductDetails()">&larr; Back to Products</button></div><div class="container product-grid">
-<div class="product-image"><img src="/original/assets/unified-products/alligator.jpg" data-cb-image-key="products.html::alligator-neo" alt="Clearbot Alligator Neo Harvester"></div>
+<section class="product product-collapsed" id="alligator-neo"><div class="container"><button class="product-close" type="button" onclick="closeProductDetails()">← Back to Products</button></div><div class="container product-grid">
+<div class="product-image"><img src="assets/unified-products/alligator.jpg" data-cb-image-key="products.html::alligator-neo" alt="Clearbot Alligator Neo Harvester"></div>
 <div><div class="number">04 / AQUATIC VEGETATION MANAGEMENT</div><h2>Alligator Neo Harvester</h2>
 <p class="product-copy">A rugged unmanned electric vessel designed to cut through dense water hyacinth and aquatic vegetation across ports, lakes and other waterbodies.</p>
 <div class="tags"><span class="tag">UNMANNED</span><span class="tag">ELECTRIC</span><span class="tag">AQUATIC WEED CUTTING</span></div>
@@ -650,7 +648,7 @@ function toggleProductDetails(id, button) {
 
   const activeButton = document.querySelector('.card-button[onclick*="' + id + '"]');
   if (activeButton) {
-    activeButton.textContent = 'Hide Details \u2191';
+    activeButton.textContent = 'Hide Details ↑';
     activeButton.setAttribute('aria-expanded', 'true');
   }
 
@@ -666,7 +664,7 @@ function closeProductDetails(scrollToGallery = true) {
   });
 
   document.querySelectorAll('.card-button').forEach(button => {
-    button.textContent = 'View Details \u2192';
+    button.textContent = 'View Details ↗';
     button.setAttribute('aria-expanded', 'false');
   });
 
@@ -676,48 +674,37 @@ function closeProductDetails(scrollToGallery = true) {
   }
 }
 
-/* Admin Image Manager: product image and video replacements */
+/* Admin Image Manager: product image replacements */
 (function () {
   fetch("/api/public/site-images", { credentials: "same-origin" })
-    .then(function (response) { return response.ok ? response.json() : null; })
+    .then(function (response) {
+      return response.ok ? response.json() : null;
+    })
     .then(function (result) {
       if (!result || !Array.isArray(result.images)) return;
-      var replacements = new Map(result.images.map(function (item) {
-        return [item.id, item];
-      }));
+
+      var replacements = new Map(
+        result.images
+          .filter(function (item) { return item.url; })
+          .map(function (item) { return [item.id, item.url]; })
+      );
 
       document.querySelectorAll("img[data-cb-image-key]").forEach(function (img) {
-        var media = replacements.get(img.getAttribute("data-cb-image-key"));
-        if (media && media.url) img.src = media.url;
-      });
-
-      document.querySelectorAll(".product.product-collapsed .product-image img[data-cb-image-key]").forEach(function (img) {
-        var media = replacements.get(img.getAttribute("data-cb-image-key"));
-        if (!media || !media.videoUrl) return;
-        var video = document.createElement("video");
-        var isMobilePlayback = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1024);
-        video.controls = true; video.muted = true; video.defaultMuted = true; video.playsInline = true;
-        video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", "");
-        video.loop = true; video.preload = "metadata"; video.autoplay = true;
-        video.setAttribute("aria-label", img.alt || "Product video"); if (media.url) video.poster = media.url;
-        img.parentNode.replaceChild(video, img); video.src = media.videoUrl; video.load();
-        { var playAttempt = video.play(); if (playAttempt && typeof playAttempt.catch === "function") playAttempt.catch(function () { video.controls = true; video.autoplay = false; }); }
+        var replacement = replacements.get(img.getAttribute("data-cb-image-key"));
+        if (replacement) img.src = replacement;
       });
     })
     .catch(function (error) {
-      console.warn("Product media overrides could not be loaded.", error);
+      console.warn("Product image overrides could not be loaded.", error);
     });
 })();
 </script>
 <script>(function(){
  const nav=document.getElementById('navlinks');
  const menu=document.getElementById('globalMenuToggle');
- if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('mobile-open');nav.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'×':'☰';});}
+ if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'×':'☰';});}
  document.querySelectorAll('.nav-products-toggle,.nav-insights-toggle').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();const wrap=btn.closest('.nav-dropdown');const open=wrap.classList.toggle('open');btn.setAttribute('aria-expanded',String(open));}));
  document.addEventListener('click',e=>{document.querySelectorAll('.nav-dropdown.open').forEach(w=>{if(!w.contains(e.target)){w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');}});});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open','mobile-open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Open navigation');menu.textContent='☰';}}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.nav-dropdown.open').forEach(w=>{w.classList.remove('open');const b=w.querySelector('button[aria-haspopup="true"]');if(b)b.setAttribute('aria-expanded','false');});if(nav&&menu){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='☰';}}});
 })();</script>
-<style id=CB_PRODUCTS_TYPOGRAPHY_MATCH_V2>body,body button,body input,body select,body textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important}body h1{font-size:clamp(42px,5vw,68px)!important;line-height:1.08!important;font-weight:800!important}body h2{font-size:clamp(29px,3.2vw,40px)!important;line-height:1.16!important;font-weight:800!important}body h3{font-size:clamp(17px,1.7vw,21px)!important;line-height:1.3!important;font-weight:700!important}body p,body li{font-size:16px!important;line-height:1.55!important;font-weight:400!important}@media(max-width:767px){body h1{font-size:clamp(34px,9vw,44px)!important}body h2{font-size:clamp(26px,7vw,32px)!important}body h3{font-size:18px!important}body p,body li{font-size:15px!important;line-height:1.55!important}}</style>
-<script id="cb-fix-discuss-cta-icon">document.addEventListener("DOMContentLoaded",function(){document.querySelectorAll("a").forEach(function(a){if(a.textContent.replace(/\\s+/g," ").trim().includes("Discuss Your Project")){a.querySelectorAll("span").forEach(function(e){if(e.querySelector("svg")||/^[↗→←↘]$/.test(e.textContent.trim()))e.remove();});}});});</script></body></html>
-
-
+</body></html>
