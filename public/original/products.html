@@ -695,19 +695,13 @@ function closeProductDetails(scrollToGallery = true) {
         var media = replacements.get(img.getAttribute("data-cb-image-key"));
         if (!media || !media.videoUrl) return;
         var video = document.createElement("video");
-        video.src = media.videoUrl;
-        video.controls = true;
-        video.autoplay = true;
-        video.muted = true;
-        video.defaultMuted = true;
-        video.playsInline = true;
-        video.setAttribute('webkit-playsinline', '');
-        video.loop = true;
-        video.preload = "auto";
-        video.setAttribute("aria-label", img.alt || "Product video");
-        if (media.url) video.poster = media.url;
-        img.parentNode.replaceChild(video, img);
-        video.play().catch(function () { video.controls = true; });
+        var isMobilePlayback = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1024);
+        video.controls = true; video.muted = true; video.defaultMuted = true; video.playsInline = true;
+        video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", "");
+        video.loop = true; video.preload = "metadata"; video.autoplay = !isMobilePlayback;
+        video.setAttribute("aria-label", img.alt || "Product video"); if (media.url) video.poster = media.url;
+        img.parentNode.replaceChild(video, img); video.src = media.videoUrl; video.load();
+        if (!isMobilePlayback) { var playAttempt = video.play(); if (playAttempt && typeof playAttempt.catch === "function") playAttempt.catch(function () { video.controls = true; video.autoplay = false; }); }
       });
     })
     .catch(function (error) {
