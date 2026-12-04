@@ -27,7 +27,7 @@ section{padding:86px 0;scroll-margin-top:92px}.section-head{max-width:760px;marg
 .spec-section{background:#fff}.spec-layout{display:grid;grid-template-columns:.8fr 1.2fr;gap:55px;align-items:start}.spec-intro{position:sticky;top:120px}.spec-intro .btn{margin-top:17px}.spec-table{border:1px solid #e1eaed;border-radius:17px;overflow:hidden}.spec-row{display:grid;grid-template-columns:1fr 1.2fr;padding:17px 21px;border-bottom:1px solid #e8eef0;font-size:13px;gap:20px}.spec-row:last-child{border:0}.spec-row:nth-child(odd){background:#f8fbfc}.spec-row span:first-child{color:#71838e}.spec-row strong{color:#14384a;font-weight:750}
 .projects{background:#f4f8f9}.project-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}.project-card{display:grid;grid-template-columns:.95fr 1.05fr;overflow:hidden;border:1px solid #e0e9ec;border-radius:18px;background:#fff;box-shadow:0 8px 25px rgba(5,42,58,.04)}.project-card img{width:100%;height:100%;min-height:250px;object-fit:cover}.project-body{padding:23px}.project-tag{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:#0b9298;font-weight:850}.project-body h3{font-size:18px;line-height:1.2;letter-spacing:-.5px;color:#12384a;margin:9px 0}.project-body p{font-size:11px;color:#6e808a;line-height:1.65}.project-metric{margin-top:13px;padding-top:12px;border-top:1px solid #e7eef0}.project-metric strong{display:block;color:#078b96;font-size:23px;letter-spacing:-.7px}.project-metric span{font-size:10px;color:#71838e}.project-link{display:inline-block;margin-top:14px;color:#087e8a;font-size:11px;font-weight:850}
 .workflow-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;counter-reset:steps}.workflow{padding:20px;border:1px solid #e2ecef;border-radius:15px}.workflow:before{counter-increment:steps;content:"0" counter(steps);font-size:11px;font-weight:900;color:#0b9298;letter-spacing:1px}.workflow h3{font-size:14px;margin:12px 0 6px;color:#12384a}.workflow p{font-size:11px;color:#748590;line-height:1.65;margin:0}
-.faq{background:#f4f8f9}.faq-list{max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.faq-list details{padding:17px 18px;border:1px solid #e1eaed;border-radius:12px;background:#fff}.faq-list summary{cursor:pointer;list-style:none;font-size:12px;font-weight:800;color:#163b4b;padding-right:24px;position:relative}.faq-list summary::-webkit-details-marker{display:none}.faq-list summary:after{content:"+";position:absolute;right:0;top:-4px;color:#0b9298;font-size:20px;font-weight:500}.faq-list details[open] summary:after{content:"âˆ’"}.faq-list p{font-size:11px;color:#70828d;line-height:1.7;margin:12px 0 0}
+.faq{background:#f4f8f9}.faq-list{max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.faq-list details{padding:17px 18px;border:1px solid #e1eaed;border-radius:12px;background:#fff}.faq-list summary{cursor:pointer;list-style:none;font-size:12px;font-weight:800;color:#163b4b;padding-right:24px;position:relative}.faq-list summary::-webkit-details-marker{display:none}.faq-list summary:after{content:"+";position:absolute;right:0;top:-4px;color:#0b9298;font-size:20px;font-weight:500}.faq-list details[open] summary:after{content:"−"}.faq-list p{font-size:11px;color:#70828d;line-height:1.7;margin:12px 0 0}
 .cta{background:linear-gradient(120deg,#062b3a,#07465a);color:#fff;padding:58px 0}.cta-wrap{display:flex;justify-content:space-between;align-items:center;gap:30px}.cta h2{font-size:clamp(27px,3vw,37px);line-height:1.1;letter-spacing:-1.1px;margin:0 0 9px}.cta p{font-size:13px;color:#c2d7dd;margin:0;max-width:620px;line-height:1.7}.cta-actions{display:flex;gap:10px;flex-wrap:wrap;flex-shrink:0}
 footer{background:#031923;color:#b6c8d0;padding:38px 0 22px}.footer-top{display:flex;justify-content:space-between;gap:30px;align-items:start}.footer-brand p{font-size:12px;max-width:310px;color:#91aab4}.footer-links{display:flex;gap:25px;flex-wrap:wrap;font-size:12px}.footer-links a:hover{color:#4fe0db}.copyright{border-top:1px solid rgba(255,255,255,.13);margin-top:28px;padding-top:18px;font-size:11px;color:#8099a3}
 @media(max-width:980px){.links{gap:14px}.hero-grid{gap:30px}.hero-image-frame img{height:350px}.project-card{grid-template-columns:1fr}.project-card img{height:200px;min-height:200px}.workflow-grid{grid-template-columns:repeat(2,1fr)}}
@@ -296,7 +296,6 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
  .site-header .nav-cta{padding:11px 12px;font-size:10px}
 }
 </style>
-<link rel="stylesheet" href="/original/clearbot-design-system.css">
 </head>
 <body>
 <header class="site-header">
@@ -306,7 +305,15 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 <a class="nav-link" href="index.html#home">Home</a>
 <a class="nav-link" href="about.html">About Us</a>
 <a class="nav-link" href="projects.html">Projects</a>
-<a class="nav-link active" href="products.html">Products</a>
+<div class="nav-dropdown">
+<button aria-expanded="false" aria-haspopup="true" class="nav-products-toggle active" type="button">Products <svg aria-hidden="true" viewbox="0 0 16 16"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"></path></svg></button>
+<div class="nav-dropdown-menu" role="menu">
+<a href="class-1.html" role="menuitem"><span class="menu-number">01</span><span><strong>Fetch Skimmer</strong><small>Compact unmanned vessel</small></span></a>
+<a href="class-2.html" role="menuitem"><span class="menu-number">02</span><span><strong>Class 2 Skimmer</strong><small>Mid-size collection platform</small></span></a>
+<a href="class-3.html" role="menuitem"><span class="menu-number">03</span><span><strong>Class 3 Skimmer</strong><small>High-capacity waterway vessel</small></span></a>
+<a href="alligator.html" role="menuitem"><span class="menu-number">04</span><span><strong>Alligator Neo Harvester</strong><small>Aquatic vegetation management</small></span></a>
+</div>
+</div>
 <a class="nav-link" href="blog.html">Blog &amp; News</a>
 <a class="nav-link" href="contact.html">Contact</a>
 <a class="mobile-nav-cta" href="contact.html#contact-form">Discuss Your Project <span>↗</span></a>
@@ -343,7 +350,7 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 <p>Clearbot Class 3 combines electric propulsion, waste collection and data-led operations in one unmanned vessel. It is designed to help port, harbour and waterway teams manage floating debris while supporting survey and monitoring workflows.</p>
 <div class="feature-list">
 <div class="feature"><div class="feature-icon">↗</div><b>Floating waste recovery</b><span>Designed for floating-waste recovery and waterway cleanup operations.</span></div>
-<div class="feature"><div class="feature-icon">âŒ</div><b>Survey-ready platform</b><span>Supports hydrographic, bathymetric and draft survey applications.</span></div>
+<div class="feature"><div class="feature-icon">⌁</div><b>Survey-ready platform</b><span>Supports hydrographic, bathymetric and draft survey applications.</span></div>
 <div class="feature"><div class="feature-icon">◉</div><b>Smart data &amp; reporting</b><span>Dashboard-led monitoring and insights for operational visibility.</span></div>
 <div class="feature"><div class="feature-icon">☼</div><b>Battery-powered electric drive</b><span>Two 155 V batteries, each with 100 Ah capacity.</span></div>
 </div>
@@ -359,10 +366,10 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 
 
 
-
-
+<div class="spec-row"><span>Propulsion</span><strong>Electric</strong></div>
+<div class="spec-row"><span>Operational applications</span><strong>Waste collection, surveys &amp; monitoring</strong></div>
 </div>
-
+<p style="font-size:10px;color:#7b8d96;margin:14px 0 0">* Collection capacity and project results are published figures; actual performance depends on waste type, site conditions and operating configuration.</p>
 </div>
 </section>
 <section class="projects">
@@ -386,18 +393,30 @@ main>.container,.site-footer>.container,.site-footer .footer-main.container{
 <div class="faq-list"><details><summary>What is Clearbot Class 3 – R3 designed for?</summary><p>The supplied datasheet describes an unmanned, zero-emission robot with AI-powered, real-time data analysis and advanced sensors.</p></details><details><summary>What are its carrying and towing capacities?</summary><p>The datasheet lists a carrying capacity of 450 kg and a towing capacity of 1,000 kg. The machine tonnage is listed as 4 m³.</p></details><details><summary>How long can Class 3 operate on a charge?</summary><p>Battery life is listed as up to 8 hours. Charging takes 4–6 hours (0–100%) per two batteries. Remote-control battery life is listed as up to 10 hours.</p></details><details><summary>Does the datasheet specify solar charging?</summary><p>The supplied Class 3 – R3 datasheet does not list solar charging. It specifies two batteries per unit, each rated at 100 Ah and 155 V.</p></details><details><summary>What are its telemetry range and maximum speed?</summary><p>Telemetry range is up to 1 km (line of sight). Maximum speed is 5 knots.</p></details><details><summary>What are the engine and water-depth specifications?</summary><p>The vessel has two engines rated at 4 HP each, 96 V DC engine input voltage and 32 A maximum current. Minimum water depth is 1.5 m.</p></details><details><summary>What conveyor and hull materials are specified?</summary><p>The datasheet specifies a fiberglass boat hull and a POM belt conveyor.</p></details><details><summary>How can we arrange a technical demo?</summary><p>Use the Request a Technical Demo or Discuss Your Project button to share your requirements with the Clearbot team.</p></details></div>
 </div>
 </section>
-
+<section class="cta" id="contact">
+<div class="container cta-wrap">
+<div><h2>Explore Clearbot Class 3 for your waterway.</h2><p>Share your project requirements and speak with our team about vessel suitability, technical specifications and a possible demonstration.</p></div>
+<div class="cta-actions"><a class="btn btn-light" href="contact.html#contact-form">Request a Quote ↗</a><a class="btn btn-outline" href="contact.html#contact-form">Book a Technical Demo</a></div>
+</div>
+</section>
 </main>
 <footer class="site-footer"><div class="container">
 <div class="footer-main">
 <div class="footer-brand-block"><a class="footer-logo-link" href="index.html#home"><img alt="Clear Robotics" class="footer-logo" src="assets/clear-robotics-logo.png"/></a><p>Unmanned electric solutions for cleaner, healthier waterways.</p></div>
 <div class="footer-column"><span class="footer-heading">Explore</span><a href="index.html#home">Home</a><a href="about.html">About Us</a><a href="projects.html">Projects</a><a href="blog.html">Blog &amp; News</a></div>
-<div class="footer-column"><span class="footer-heading">Our Products</span><a href="products.html#fetch-skimmer">Fetch Skimmer</a><a href="products.html#class-2">Class 2 Skimmer</a><a href="products.html#class-3">Class 3 Skimmer</a><a href="products.html#alligator-neo">Alligator Neo Harvester</a></div>
+<div class="footer-column"><span class="footer-heading">Our Products</span><a href="class-1.html">Fetch Skimmer</a><a href="class-2.html">Class 2 Skimmer</a><a href="class-3.html">Class 3 Skimmer</a><a href="alligator.html">Alligator Neo Harvester</a></div>
 <div class="footer-contact-block"><span class="footer-heading">Connect with our team</span><p>Corporate, partnership and project enquiries</p><a class="footer-email" href="mailto:contact@clearbot.org?subject=Clear%20Robotics%20Enquiry">contact@clearbot.org <span>↗</span></a><a class="footer-contact-link" href="/contact.html#contact-form">Contact our team</a></div>
 </div>
 <div class="footer-bottom"><span>© 2026 Clear Robotics. All rights reserved.</span><span>Cleaner waterways. Smarter operations.</span></div>
 </div></footer>
-<script id="clear-robotics-global-navigation">(function(){
+<aside aria-label="Quick contact options" class="floating-contact-rail">
+<a aria-label="Chat with Clear Robotics on WhatsApp" class="floating-contact whatsapp" href="https://wa.me/85251385925?text=Hello%20Clearbot%20team%2C%20I%20would%20like%20to%20discuss%20a%20waterway%20project." rel="noopener noreferrer" target="_blank" title="Chat on WhatsApp">
+<svg aria-hidden="true" viewbox="0 0 32 32"><path d="M16.02 3.2C9.02 3.2 3.33 8.82 3.33 15.74c0 2.2.59 4.35 1.71 6.26L3.2 28.8l7.04-1.82a12.9 12.9 0 0 0 5.77 1.37h.01c7 0 12.69-5.63 12.69-12.55 0-3.35-1.32-6.5-3.72-8.87a12.7 12.7 0 0 0-8.97-3.73Zm0 22.98h-.01c-1.78 0-3.52-.47-5.05-1.36l-.36-.21-4.18 1.08 1.11-4.04-.24-.38a10.4 10.4 0 0 1-1.6-5.53c0-5.72 4.65-10.37 10.35-10.37 2.77 0 5.37 1.08 7.33 3.04a10.25 10.25 0 0 1 3.03 7.32c0 5.72-4.64 10.37-10.38 10.37Zm5.69-7.77c-.31-.16-1.83-.9-2.11-1-.28-.1-.49-.16-.7.16-.21.31-.8 1-1 1.2-.18.2-.36.23-.67.08-.31-.16-1.31-.48-2.5-1.52-.92-.81-1.54-1.82-1.72-2.13-.18-.31-.02-.48.14-.64.14-.14.31-.36.47-.54.16-.18.21-.31.31-.52.11-.21.05-.39-.03-.54-.08-.16-.7-1.67-.96-2.29-.25-.6-.5-.52-.7-.53h-.6c-.21 0-.54.08-.82.39-.28.31-1.08 1.05-1.08 2.56s1.1 2.97 1.26 3.18c.16.21 2.16 3.28 5.22 4.6.73.31 1.3.5 1.75.64.74.23 1.41.2 1.94.12.59-.09 1.83-.75 2.08-1.48.26-.73.26-1.36.18-1.49-.08-.13-.28-.21-.59-.36Z"></path></svg><span>WhatsApp</span>
+</a>
+<a aria-label="Call Clear Robotics at +852 5138 5925" class="floating-contact call" href="tel:+85251385925" title="Call Clear Robotics">
+<svg aria-hidden="true" viewbox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.56 3.57.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.24.19 2.45.56 3.57.11.36.02.76-.25 1.03l-2.19 2.19Z"></path></svg><span>Call</span>
+</a>
+</aside><script id="clear-robotics-global-navigation">(function(){
  const nav=document.getElementById('navlinks');
  const menu=document.getElementById('globalMenuToggle');
  if(menu&&nav){menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');menu.textContent=open?'×':'☰';});}
