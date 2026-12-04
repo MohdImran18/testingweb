@@ -19,3 +19,17 @@ tsconfig.json.backup
 
 # TypeScript incremental build output
 *.tsbuildinfo
+# Timestamped and hidden backup folders
+.*-backup-*/
+*-backup-*/
+backups/
+*.backup*
+*.bak
+*.before-*
+
+# Archives and temporary review exports
+*.zip
+product-pages-review/
+
+# Build cache
+*.tsbuildinfo
