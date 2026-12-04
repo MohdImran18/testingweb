@@ -7,6 +7,7 @@ let nodemailer;
 try { nodemailer = require('nodemailer'); } catch { nodemailer = null; }
 let Pool;
 try { ({ Pool } = require('pg')); } catch { /* pg is installed by package.json */ }
+const sanitizeHtmlLibrary = require('sanitize-html');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -21,8 +22,14 @@ const NOTIFY_TO = process.env.ENQUIRY_NOTIFY_TO || 'sid@clearbot.org';
 const scrypt = promisify(crypto.scrypt);
 const databaseUrl = process.env.DATABASE_URL || '';
 const useDatabase = Boolean(databaseUrl && Pool);
-const pool = useDatabase ? new Pool({ connectionString: databaseUrl, ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false }, max: 5 }) : null;
-const sessionSecret = process.env.SESSION_SECRET || 'clearbot-local-development-secret-change-before-production';
+const databaseSsl = (() => {
+  if (process.env.DATABASE_SSL === 'false') return false;
+  const ca = process.env.DATABASE_SSL_CA ? process.env.DATABASE_SSL_CA.replace(/\\n/g, '\n') : undefined;
+  return { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false', ...(ca ? { ca } : {}) };
+})();
+const pool = useDatabase ? new Pool({ connectionString: databaseUrl, ssl: databaseSsl, max: 5, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 }) : null;
+const sessionSecret = process.env.SESSION_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'clearbot-local-development-secret-change-before-production');
+if (pool) pool.on('error', error => console.error('PostgreSQL idle client error:', error.message));
 const loginAttempts = new Map();
 const mailConfigured = Boolean(nodemailer && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 const transporter = mailConfigured ? nodemailer.createTransport({
@@ -37,7 +44,7 @@ if (!fs.existsSync(ENQUIRIES_FILE)) fs.writeFileSync(ENQUIRIES_FILE, '[]\n');
 if (!fs.existsSync(STORE_FILE)) fs.writeFileSync(STORE_FILE, JSON.stringify({ users: [], leads: [], blogs: [], projects: [], categories: [], seo: [], activity: [], media: [], siteImages: [] }, null, 2));
 
 function json(res, status, payload, extraHeaders = {}) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extraHeaders });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', ...(process.env.NODE_ENV === 'production' ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}), ...extraHeaders });
   res.end(JSON.stringify(payload));
 }
 function clean(value, max = 1000) { return String(value ?? '').trim().slice(0, max); }
@@ -74,6 +81,14 @@ function readFallbackStore() { return readJsonFile(STORE_FILE, { users: [], lead
 function writeFallbackStore(store) { fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2) + '\n'); }
 
 async function initStorage() {
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
+      throw new Error('Production startup blocked: SESSION_SECRET must contain at least 32 characters.');
+    }
+    if (!useDatabase && process.env.ALLOW_JSON_STORE_IN_PRODUCTION !== 'true') {
+      throw new Error('Production startup blocked: configure DATABASE_URL for persistent PostgreSQL storage.');
+    }
+  }
   if (!useDatabase) {
     const legacy = readJsonFile(ENQUIRIES_FILE, []);
     if (Array.isArray(legacy)) {
@@ -230,24 +245,30 @@ async function logActivity(user, action, entity, entityId, meta = {}) {
 function safeUser(user) { return { id: user.id, email: user.email, name: user.name, role: user.role, active: user.active }; }
 function htmlEscape(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function sanitizeHtml(input) {
-  let html = String(input || '').slice(0, 500000);
-  html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|iframe|object|embed|form|input|button|svg|math)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
-  html = html.replace(/<(script|style|iframe|object|embed|form|input|button|svg|math)\b[^>]*\/?\s*>/gi, '');
-  const allowedTags = new Set(['p','br','strong','b','em','i','u','h1','h2','h3','h4','ul','ol','li','blockquote','a','img','figure','figcaption','table','thead','tbody','tr','th','td','hr','span','div']);
-  html = html.replace(/<\/?([a-z0-9-]+)\b([^>]*)>/gi, (whole, rawTag, rawAttrs) => {
-    const tag = String(rawTag).toLowerCase(); if (!allowedTags.has(tag)) return '';
-    const closing = /^<\//.test(whole); if (closing) return `</${tag}>`;
-    const attrs = []; const attrPattern = /([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g; let match;
-    while ((match = attrPattern.exec(rawAttrs))) {
-      const key = match[1].toLowerCase(); const value = match[2] ?? match[3] ?? match[4] ?? '';
-      if (!['href','src','alt','title','target','rel','width','height'].includes(key)) continue;
-      if ((key === 'href' || key === 'src') && !/^(https?:\/\/|\/|#|mailto:)/i.test(value)) continue;
-      attrs.push(`${key}="${htmlEscape(value)}"`);
+  return sanitizeHtmlLibrary(String(input || '').slice(0, 500000), {
+    allowedTags: [
+      'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h1', 'h2', 'h3', 'h4',
+      'ul', 'ol', 'li', 'blockquote', 'a', 'img', 'figure', 'figcaption',
+      'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'span', 'div'
+    ],
+    allowedAttributes: {
+      a: ['href', 'title', 'target', 'rel'],
+      img: ['src', 'alt', 'title', 'width', 'height'],
+      '*': ['class']
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    allowedSchemesByTag: { img: ['http', 'https'] },
+    allowProtocolRelative: false,
+    transformTags: {
+      a: (tagName, attribs) => ({
+        tagName,
+        attribs: {
+          ...attribs,
+          ...(attribs.target === '_blank' ? { rel: 'noopener noreferrer' } : {})
+        }
+      })
     }
-    if (tag === 'a' && attrs.some(a => a.startsWith('target=')) && !attrs.some(a => a.startsWith('rel='))) attrs.push('rel="noopener noreferrer"');
-    return `<${tag}${attrs.length ? ' ' + attrs.join(' ') : ''}>`;
   });
-  return html;
 }
 
 async function sendEnquiryEmail(enquiry, channel = 'Website') {
@@ -394,11 +415,7 @@ async function handleApi(req, res, url) {
     const overrides = await listRecords('siteImages');
     const images = manifest.map((item) => {
       const saved = overrides.find((entry) => entry.id === item.id) || {};
-      return {
-        ...item,
-        url: saved.url || item.url || '',
-        videoUrl: saved.videoUrl || '',
-      };
+      return { id: item.id, url: saved.url || '', videoUrl: saved.videoUrl || '' };
     });
     return json(res, 200, { images });
   }
@@ -840,7 +857,7 @@ const server = http.createServer(async (req, res) => {
     fs.stat(filePath,(err,stat)=>{
       if(err||!stat.isFile()) return json(res,404,{error:'Page not found'});
       const ext=path.extname(filePath).toLowerCase(); const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.webp':'image/webp','.xml':'application/xml; charset=utf-8'};
-      res.writeHead(200,{'Content-Type':mime[ext]||'application/octet-stream','X-Content-Type-Options':'nosniff'}); if(req.method==='HEAD') return res.end(); fs.createReadStream(filePath).pipe(res);
+      res.writeHead(200,{'Content-Type':mime[ext]||'application/octet-stream','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()',...(process.env.NODE_ENV==='production'?{'Strict-Transport-Security':'max-age=31536000'}:{})}); if(req.method==='HEAD') return res.end(); fs.createReadStream(filePath).pipe(res);
     });
   } catch(error) {
     console.error('API error:',error);
@@ -858,4 +875,21 @@ const storageReady = initStorage().then(async () => {
   }
 }).catch(error => { console.error('Storage initialization failed:',error); throw error; });
 
-server.listen(API_PORT,HOST,()=>console.log(`Clearbot API listening on http://${HOST}:${API_PORT}\nAPI health: http://${HOST}:${API_PORT}/api/health\nEnquiry notifications: ${NOTIFY_TO}; SMTP configured: ${Boolean(transporter)}`));
+storageReady.then(() => {
+  server.listen(API_PORT, HOST, () => console.log(`Clearbot API listening on http://${HOST}:${API_PORT}\nAPI health: http://${HOST}:${API_PORT}/api/health\nStorage: ${useDatabase ? 'PostgreSQL' : 'local JSON'}; SMTP configured: ${Boolean(transporter)}`));
+}).catch(error => {
+  console.error('Fatal startup error:', error.message);
+  process.exit(1);
+});
+
+async function shutdown(signal) {
+  console.log(`${signal} received; shutting down Clearbot API.`);
+  server.close(async () => {
+    try { if (pool) await pool.end(); }
+    catch (error) { console.error('Database shutdown error:', error.message); }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));

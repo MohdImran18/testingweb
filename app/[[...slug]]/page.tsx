@@ -31,14 +31,41 @@ async function getPage(file: string) {
       const type = m[1].match(/type=["']([^"']+)["']/i)?.[1];
       return src ? { src, id, type } : { code: m[2], id, type };
     }).filter((item) => !(item.code && item.code.includes("hero-carousel") && item.code.includes("data-hero-slide")));
+    // Replace inline base64 image sources with the extracted, versioned public assets
+    // before returning HTML to the browser. The browser-side image manager can still
+    // apply an admin override afterwards using data-cb-image-key.
+    const imageSources = new Map<string, string>();
+    try {
+      const manifestText = await fs.readFile(path.join(process.cwd(), 'data', 'site-image-manifest.json'), 'utf8');
+      const manifest: unknown = JSON.parse(manifestText);
+      if (Array.isArray(manifest)) {
+        for (const item of manifest) {
+          if (item && typeof item.id === 'string' && typeof item.src === 'string') {
+            imageSources.set(item.id, item.src);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Unable to load site image manifest for legacy page:', error);
+    }
+
     let imageIndex = 0;
     const body = rawBody.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<img\b[^>]*>/gi, (tag) => {
-      const srcMatch = tag.match(/\bsrc\s*=\s*([\"'])(.*?)\1/i);
+      const srcMatch = tag.match(/\bsrc\s*=\s*(["'])(.*?)\1/i);
       if (!srcMatch) return tag;
       const key = `${safe}::${imageIndex++}`;
-      return /data-cb-image-key=/i.test(tag) ? tag : tag.replace(/>$/, ` data-cb-image-key=\"${key}\">`);
-    });
-    const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g, '').trim() || 'Clear Robotics';
+      let updatedTag = tag;
+      if (/^data:image\//i.test(srcMatch[2])) {
+        const replacement = imageSources.get(key);
+        if (replacement && /^(?:\/|https?:\/\/)/i.test(replacement) && !/^data:/i.test(replacement)) {
+          const safeSource = replacement.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+          updatedTag = tag.replace(/\bsrc\s*=\s*(["']).*?\1/i, `src="${safeSource}"`);
+        }
+      }
+      return /data-cb-image-key=/i.test(updatedTag)
+        ? updatedTag
+        : updatedTag.replace(/>$/, ` data-cb-image-key="${key}">`);
+    });    const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g, '').trim() || 'Clear Robotics';
     const description = head.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["'][^>]*>/i)?.[1] || '';
     return { body, styles, links, scripts, title, description };
   } catch { return null; }
