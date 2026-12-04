@@ -19,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     for (const filename of files) {
       const fileStat = await stat(path.join(originalPagesDir, filename));
-      const pathname = filename.toLowerCase() === 'index.html' ? '/' : `/${filename}`;
+      const pathname = filename.toLowerCase() === 'index.html' ? '/' : `/${filename.replace(/\.html$/i, '')}`;
       pageEntries.push({
         url: `${base}${pathname === '/' ? '' : pathname}`,
         lastModified: fileStat.mtime,

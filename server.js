@@ -7,7 +7,9 @@ let nodemailer;
 try { nodemailer = require('nodemailer'); } catch { nodemailer = null; }
 let Pool;
 try { ({ Pool } = require('pg')); } catch { /* pg is installed by package.json */ }
-const sanitizeHtmlLibrary = require('sanitize-html');
+const sanitizeBlogHtml = require('./lib/blog-sanitizer.cjs');
+const { getClientIp, createMemoryRateLimiter, makeRateLimitKey } = require('./lib/request-guard.cjs');
+const { mediaSignatureMatches } = require('./lib/media-signature.cjs');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -23,14 +25,23 @@ const scrypt = promisify(crypto.scrypt);
 const databaseUrl = process.env.DATABASE_URL || '';
 const useDatabase = Boolean(databaseUrl && Pool);
 const databaseSsl = (() => {
-  if (process.env.DATABASE_SSL === 'false') return false;
+  if (process.env.DATABASE_SSL === 'false') {
+    if (databaseUrl) {
+      const parsed = new URL(databaseUrl);
+      if (parsed.searchParams.has('sslmode') || parsed.searchParams.has('ssl')) {
+        throw new Error('DATABASE_SSL=false requires an internal database URL without sslmode/ssl query parameters.');
+      }
+    }
+    return false;
+  }
   const ca = process.env.DATABASE_SSL_CA ? process.env.DATABASE_SSL_CA.replace(/\\n/g, '\n') : undefined;
   return { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false', ...(ca ? { ca } : {}) };
 })();
 const pool = useDatabase ? new Pool({ connectionString: databaseUrl, ssl: databaseSsl, max: 5, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 }) : null;
 const sessionSecret = process.env.SESSION_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'clearbot-local-development-secret-change-before-production');
 if (pool) pool.on('error', error => console.error('PostgreSQL idle client error:', error.message));
-const loginAttempts = new Map();
+const memoryRateLimiter = createMemoryRateLimiter();
+let rateLimitOperations = 0;
 const mailConfigured = Boolean(nodemailer && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 const transporter = mailConfigured ? nodemailer.createTransport({
   host: process.env.SMTP_HOST,
@@ -109,6 +120,12 @@ async function initStorage() {
   await pool.query(`CREATE TABLE IF NOT EXISTS admin_media (
     id TEXT PRIMARY KEY, filename TEXT NOT NULL, mime_type TEXT NOT NULL, data BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS request_rate_limits (
+    bucket_key TEXT NOT NULL,
+    window_start_ms BIGINT NOT NULL,
+    hit_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (bucket_key, window_start_ms)
   )`);
   // Preserve and migrate any enquiries already collected in the local JSON file.
   const legacy = readJsonFile(ENQUIRIES_FILE, []);
@@ -243,33 +260,40 @@ async function logActivity(user, action, entity, entityId, meta = {}) {
   await putRecord('activity', record);
 }
 function safeUser(user) { return { id: user.id, email: user.email, name: user.name, role: user.role, active: user.active }; }
-function htmlEscape(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
-function sanitizeHtml(input) {
-  return sanitizeHtmlLibrary(String(input || '').slice(0, 500000), {
-    allowedTags: [
-      'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h1', 'h2', 'h3', 'h4',
-      'ul', 'ol', 'li', 'blockquote', 'a', 'img', 'figure', 'figcaption',
-      'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'span', 'div'
-    ],
-    allowedAttributes: {
-      a: ['href', 'title', 'target', 'rel'],
-      img: ['src', 'alt', 'title', 'width', 'height'],
-      '*': ['class']
-    },
-    allowedSchemes: ['http', 'https', 'mailto'],
-    allowedSchemesByTag: { img: ['http', 'https'] },
-    allowProtocolRelative: false,
-    transformTags: {
-      a: (tagName, attribs) => ({
-        tagName,
-        attribs: {
-          ...attribs,
-          ...(attribs.target === '_blank' ? { rel: 'noopener noreferrer' } : {})
-        }
-      })
-    }
-  });
+async function consumeRateLimit(scope, identity, limit, windowMs) {
+  const now = Date.now();
+  const bucketKey = makeRateLimitKey(scope, identity);
+  if (!useDatabase) return memoryRateLimiter.consume(bucketKey, limit, windowMs, now).allowed;
+
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const { rows } = await pool.query(`
+    INSERT INTO request_rate_limits (bucket_key, window_start_ms, hit_count)
+    VALUES ($1, $2, 1)
+    ON CONFLICT (bucket_key, window_start_ms)
+    DO UPDATE SET hit_count = request_rate_limits.hit_count + 1
+    RETURNING hit_count
+  `, [bucketKey, windowStart]);
+
+  rateLimitOperations += 1;
+  if (rateLimitOperations % 250 === 0) {
+    pool.query('DELETE FROM request_rate_limits WHERE window_start_ms < $1', [now - 24 * 60 * 60 * 1000])
+      .catch(error => console.error('Rate-limit cleanup failed:', error.message));
+  }
+  return Number(rows[0]?.hit_count || 0) <= limit;
 }
+
+async function releaseRateLimit(scope, identity, windowMs) {
+  const now = Date.now();
+  const bucketKey = makeRateLimitKey(scope, identity);
+  if (!useDatabase) return memoryRateLimiter.release(bucketKey, now);
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  await pool.query(
+    'UPDATE request_rate_limits SET hit_count = GREATEST(hit_count - 1, 0) WHERE bucket_key = $1 AND window_start_ms = $2',
+    [bucketKey, windowStart]
+  );
+}
+function htmlEscape(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function sanitizeHtml(input) { return sanitizeBlogHtml(input); }
 
 async function sendEnquiryEmail(enquiry, channel = 'Website') {
   if (!transporter) { console.warn('SMTP is not configured; enquiry saved but email notification was not sent.'); return false; }
@@ -335,11 +359,18 @@ async function handleApi(req, res, url) {
 
   if (method === 'POST' && pathname === '/api/enquiries') {
     try {
+      const clientIp = getClientIp(req.headers, req.socket?.remoteAddress);
+      if (!(await consumeRateLimit('enquiry-ip', clientIp, 10, 60 * 60 * 1000))) {
+        return json(res, 429, { error: 'Too many enquiries from this connection. Please try again later.' }, { 'Retry-After': '3600' });
+      }
       const body = await readBody(req);
       const enquiry = leadFromPayload(body, 'website');
       if (!enquiry.fullName || !enquiry.email || !enquiry.phone) return json(res, 400, { error: 'Please complete your name, email and phone number.' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enquiry.email)) return json(res, 400, { error: 'Please enter a valid email address.' });
       if (enquiry.phone.replace(/\D/g, '').length < 6) return json(res, 400, { error: 'Please enter a valid phone number.' });
+      if (!(await consumeRateLimit('enquiry-identity', `${enquiry.email}:${clientIp}`, 3, 60 * 60 * 1000))) {
+        return json(res, 429, { error: 'Too many enquiries for this email address. Please try again later.' }, { 'Retry-After': '3600' });
+      }
       await saveLeadRecord(enquiry);
       sendEnquiryEmail(enquiry, 'Website form').then(async sent => {
         const updated = await getRecord('leads', enquiry.id);
@@ -357,13 +388,19 @@ async function handleApi(req, res, url) {
     try {
       if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) return json(res, 503, { error: 'Admin authentication is not configured. Set SESSION_SECRET in the service environment.' });
       const body = await readBody(req); const email = clean(body.email, 254).toLowerCase(); const password = String(body.password || '');
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
-      const attempt = loginAttempts.get(ip) || { count: 0, started: Date.now() };
-      if (Date.now() - attempt.started > 15 * 60 * 1000) { attempt.count = 0; attempt.started = Date.now(); }
-      if (attempt.count >= 8) return json(res, 429, { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
+      const ip = getClientIp(req.headers, req.socket?.remoteAddress);
+      const [ipAllowed, accountAllowed] = await Promise.all([
+        consumeRateLimit('login-ip', ip, 12, 15 * 60 * 1000),
+        consumeRateLimit('login-identity', `${email}:${ip}`, 8, 15 * 60 * 1000),
+      ]);
+      if (!ipAllowed || !accountAllowed) return json(res, 429, { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' }, { 'Retry-After': '900' });
       const user = await findUserByEmail(email);
-      if (!user || !user.active || !(await verifyPassword(password, user.passwordHash))) { attempt.count += 1; loginAttempts.set(ip, attempt); return json(res, 401, { error: 'Email or password is incorrect.' }); }
-      loginAttempts.delete(ip);
+      if (!user || !user.active || !(await verifyPassword(password, user.passwordHash))) return json(res, 401, { error: 'Email or password is incorrect.' });
+      // Successful logins must not consume the failed-attempt lockout budget.
+      await Promise.all([
+        releaseRateLimit('login-ip', ip, 15 * 60 * 1000),
+        releaseRateLimit('login-identity', `${email}:${ip}`, 15 * 60 * 1000),
+      ]);
       setSessionCookie(res, signSession(user.id));
       await logActivity(user, 'login', 'auth', user.id);
       return json(res, 200, { user: safeUser(user) });
@@ -392,7 +429,7 @@ async function handleApi(req, res, url) {
   if (method === 'GET' && pathname.startsWith('/api/public/blog/')) {
     const slug = decodeURIComponent(pathname.slice('/api/public/blog/'.length));
     const blog = (await listRecords('blogs')).find(b => b.slug === slug && (b.status === 'published' || (b.status === 'scheduled' && b.publishAt && new Date(b.publishAt).getTime() <= Date.now())));
-    return blog ? json(res, 200, { blog }) : json(res, 404, { error: 'Blog not found.' });
+    return blog ? json(res, 200, { blog: { ...blog, content: sanitizeBlogHtml(blog.content) } }) : json(res, 404, { error: 'Blog not found.' });
   }
   if (method === 'GET' && pathname === '/api/public/client-partners') {
     const now = Date.now();
@@ -774,7 +811,7 @@ async function handleApi(req, res, url) {
       if (!title || !slug) return json(res, 400, { error: 'Blog title is required.' });
       if ((await listRecords('blogs')).some(b => b.slug === slug)) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
       const status = ['draft','published','scheduled'].includes(body.status) ? body.status : 'draft';
-      const blog = { id: crypto.randomUUID(), title, slug, excerpt: clean(body.excerpt, 500), content: sanitizeHtml(body.content), featuredImage: clean(body.featuredImage, 800), imageAlt: clean(body.imageAlt, 300), category: clean(body.category, 100), tags: Array.isArray(body.tags) ? body.tags.map(v=>clean(v,60)).slice(0,20) : [], author: clean(body.author,120) || user.name, status, publishAt: clean(body.publishAt,80) || (status === 'published' ? new Date().toISOString() : ''), seo: body.seo && typeof body.seo === 'object' ? body.seo : {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      const blog = { id: crypto.randomUUID(), title, slug, excerpt: clean(body.excerpt, 500), content: sanitizeHtml(body.content), featuredImage: safeContentUrl(body.featuredImage), imageAlt: clean(body.imageAlt, 300), category: clean(body.category, 100), tags: Array.isArray(body.tags) ? body.tags.map(v=>clean(v,60)).slice(0,20) : [], author: clean(body.author,120) || user.name, status, publishAt: clean(body.publishAt,80) || (status === 'published' ? new Date().toISOString() : ''), seo: body.seo && typeof body.seo === 'object' ? body.seo : {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
       await putRecord('blogs', blog); await logActivity(user, 'created', 'blog', blog.id, { title }); return json(res, 201, { blog });
     }
     const blogMatch = pathname.match(/^\/api\/admin\/blogs\/([^/]+)$/);
@@ -783,7 +820,7 @@ async function handleApi(req, res, url) {
       const id = decodeURIComponent(blogMatch[1]); const current = await getRecord('blogs', id); if (!current) return json(res, 404, { error: 'Blog not found.' });
       if (method === 'DELETE') { await deleteRecord('blogs', id); await logActivity(user, 'deleted', 'blog', id, { title: current.title }); return json(res, 200, { ok: true }); }
       const body = await readBody(req); const updated = { ...current, updatedAt: new Date().toISOString() };
-      for (const key of ['title','excerpt','content','featuredImage','imageAlt','category','author','publishAt']) if (body[key] !== undefined) updated[key] = key === 'content' ? sanitizeHtml(body[key]) : clean(body[key], key === 'content' ? 500000 : 2000);
+      for (const key of ['title','excerpt','content','featuredImage','imageAlt','category','author','publishAt']) if (body[key] !== undefined) updated[key] = key === 'content' ? sanitizeHtml(body[key]) : key === 'featuredImage' ? safeContentUrl(body[key]) : clean(body[key], 2000);
       if (body.slug !== undefined) { const slug = safeSlug(body.slug); if ((await listRecords('blogs')).some(b=>b.id!==id && b.slug===slug)) return json(res,409,{error:'This blog URL already exists.'}); updated.slug=slug; }
       if (Array.isArray(body.tags)) updated.tags=body.tags.map(v=>clean(v,60)).slice(0,20);
       if (body.seo && typeof body.seo === 'object') updated.seo=body.seo;
@@ -827,6 +864,7 @@ async function handleApi(req, res, url) {
       const match = String(body.dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp|gif)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=]+)$/);
       if (!match) return json(res,400,{error:'Supported formats: JPG, PNG, WEBP, GIF, MP4, WebM or MOV.'});
       const buffer = Buffer.from(match[2],'base64');
+      if (!mediaSignatureMatches(buffer, match[1])) return json(res,415,{error:'The uploaded file content does not match its declared media type.'});
       const isVideo = match[1].startsWith('video/');
       const maxSize = isVideo ? 30 * 1024 * 1024 : 5 * 1024 * 1024;
       if (buffer.length > maxSize) return json(res,413,{error:isVideo ? 'Video must be 30 MB or smaller.' : 'Image must be 5 MB or smaller.'});

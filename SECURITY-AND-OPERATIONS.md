@@ -26,3 +26,20 @@ The site-image manifest has been flattened to one array of slot objects. Embedde
 ## Remaining work before a 10/10 claim
 
 This patch is a hardening baseline, not a certification. Still required: shared/distributed rate limiting and bot protection for public forms; full CSRF/CORS review; authorization tests for every admin role and endpoint; unit/integration/E2E tests; database migrations and query pagination; object storage for uploaded media; CSP migration; dependency/security scans; monitoring/alerting; staging deployment and rollback drills; production load and penetration tests; repository branch protection and required reviews.
+
+
+## Render PostgreSQL connection mode
+
+For a Render web service and Render Postgres database in the same workspace and region, use the database's **Internal Database URL** and set `DATABASE_SSL=false`. Do not include `sslmode` or `ssl` query parameters in that internal URL. The application now rejects a contradictory URL rather than silently applying unexpected TLS settings. For connections from outside Render, use the External Database URL with TLS enabled and certificate verification enabled. Never disable TLS for external database connections.
+
+## Rate limiting and upload validation
+
+Public enquiry requests are limited to 10 per IP per hour and 3 per email/IP pair per hour. Admin login failures are limited to 12 attempts per IP and 8 attempts per account/IP pair per 15 minutes; successful logins release their reserved counters. These use a PostgreSQL-backed fixed-window limiter when PostgreSQL is configured, so limits are shared across application instances. Local development uses a bounded in-memory fallback. Client IP selection trusts Render/Cloudflare's overwritten `CF-Connecting-IP` header and ignores caller-supplied `X-Forwarded-For` values for rate-limit decisions. Uploaded media is checked against basic file signatures before storage.
+
+## Blog output safety
+
+Blog HTML is sanitized both when saved and at public output/render time, including legacy records that predate sanitization. Featured image URLs are restricted to HTTP(S) or root-relative paths.
+
+## Runtime and CI parity
+
+CI uses Node.js 26, matching the current Render runtime family. `.node-version` pins the documented local target to 26.14.0. CI runs API syntax checks, unit/security tests, production dependency audit, and a production build.

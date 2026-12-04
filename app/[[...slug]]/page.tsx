@@ -4,6 +4,7 @@ import path from 'node:path';
 import { notFound, redirect } from 'next/navigation';
 import LegacyDocument from '@/components/LegacyDocument';
 import QuickContactForm from '@/components/QuickContactForm';
+import sanitizeBlogHtml from '@/lib/blog-sanitizer.cjs';
 
 export const dynamic = 'force-dynamic';
 const ROOT = path.join(process.cwd(), 'public', 'original');
@@ -114,7 +115,7 @@ export default async function Page({ params }: { params: Promise<{ slug?: string
         <h1>{blog.title}</h1>
         {blog.excerpt && <p className="cb-published-blog-excerpt">{blog.excerpt}</p>}
         {blog.featuredImage && <img className="cb-published-blog-cover" src={blog.featuredImage} alt={blog.imageAlt || blog.title}/>}
-        <div className="cb-published-blog-content" dangerouslySetInnerHTML={{ __html: blog.content || '' }}/>
+        <div className="cb-published-blog-content" dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(blog.content || '') }}/>
         <a className="cb-published-blog-back" href="/blog.html">← Back to all insights</a>
       </article>
       <QuickContactForm />
