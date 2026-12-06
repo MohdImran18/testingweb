@@ -10,6 +10,11 @@ try { ({ Pool } = require('pg')); } catch { /* pg is installed by package.json *
 const sanitizeBlogHtml = require('./lib/blog-sanitizer.cjs');
 const { getClientIp, createMemoryRateLimiter, makeRateLimitKey } = require('./lib/request-guard.cjs');
 const { mediaSignatureMatches } = require('./lib/media-signature.cjs');
+const { createStorage } = require('./server/storage');
+const { createAuthService } = require('./server/auth');
+const { createEmailService } = require('./server/email');
+const { resolveApiRouteGroup } = require('./server/routes/route-groups');
+const { createSiteImageController } = require('./server/routes/site-images');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -50,6 +55,20 @@ const transporter = mailConfigured ? nodemailer.createTransport({
   auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
 }) : null;
 
+const storage = createStorage({
+  fs, crypto, pool, useDatabase,
+  paths: { ENQUIRIES_FILE, STORE_FILE },
+  clean, readJsonFile, hashPassword: password => auth.hashPassword(password),
+});
+const { initStorage, listRecords, getRecord, putRecord, saveLeadRecord, deleteRecord, findUserByEmail } = storage;
+const auth = createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, getRecord, putRecord });
+const { hashPassword, verifyPassword, signSession, verifySession, cookies, requireUser, logActivity, safeUser, setSessionCookie, clearSessionCookie } = auth;
+const { sendEnquiryEmail } = createEmailService({ transporter, NOTIFY_TO, htmlEscape });
+const siteImageController = createSiteImageController({
+  manifestPath: SITE_IMAGE_MANIFEST, readJsonFile, listRecords, getRecord, putRecord, deleteRecord,
+  readBody, clean, json, logActivity
+});
+
 fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(ENQUIRIES_FILE)) fs.writeFileSync(ENQUIRIES_FILE, '[]\n');
 if (!fs.existsSync(STORE_FILE)) fs.writeFileSync(STORE_FILE, JSON.stringify({ users: [], leads: [], blogs: [], projects: [], categories: [], seo: [], activity: [], media: [], siteImages: [] }, null, 2));
@@ -88,178 +107,6 @@ function readBody(req, maxBytes = MAX_BODY) {
 function readJsonFile(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
 }
-function readFallbackStore() { return readJsonFile(STORE_FILE, { users: [], leads: [], blogs: [], projects: [], categories: [], seo: [], activity: [], media: [], siteImages: [] }); }
-function writeFallbackStore(store) { fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2) + '\n'); }
-
-async function initStorage() {
-  if (process.env.NODE_ENV === 'production') {
-    if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
-      throw new Error('Production startup blocked: SESSION_SECRET must contain at least 32 characters.');
-    }
-    if (!useDatabase && process.env.ALLOW_JSON_STORE_IN_PRODUCTION !== 'true') {
-      throw new Error('Production startup blocked: configure DATABASE_URL for persistent PostgreSQL storage.');
-    }
-  }
-  if (!useDatabase) {
-    const legacy = readJsonFile(ENQUIRIES_FILE, []);
-    if (Array.isArray(legacy)) {
-      const known = new Set((await listRecords('leads')).map(item => item.id));
-      for (const item of legacy) { const id = clean(item.id, 80) || crypto.randomUUID(); if (!known.has(id)) await putRecord('leads', { ...item, id, source: item.source || 'website', status: item.status || 'new' }); }
-    }
-    console.log('Admin storage: local JSON fallback (configure DATABASE_URL for persistent production storage).');
-    return;
-  }
-  await pool.query(`CREATE TABLE IF NOT EXISTS admin_records (
-    id TEXT PRIMARY KEY, collection TEXT NOT NULL, data JSONB NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`);
-  await pool.query('CREATE INDEX IF NOT EXISTS admin_records_collection_idx ON admin_records(collection, created_at DESC)');
-  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS admin_users_email_idx ON admin_records ((lower(data->>'email'))) WHERE collection = 'users'`);
-  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS admin_blogs_slug_idx ON admin_records ((data->>'slug')) WHERE collection = 'blogs'`);
-  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS admin_projects_slug_idx ON admin_records ((data->>'slug')) WHERE collection = 'projects'`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS admin_media (
-    id TEXT PRIMARY KEY, filename TEXT NOT NULL, mime_type TEXT NOT NULL, data BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS request_rate_limits (
-    bucket_key TEXT NOT NULL,
-    window_start_ms BIGINT NOT NULL,
-    hit_count INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (bucket_key, window_start_ms)
-  )`);
-  // Preserve and migrate any enquiries already collected in the local JSON file.
-  const legacy = readJsonFile(ENQUIRIES_FILE, []);
-  if (Array.isArray(legacy)) {
-    for (const item of legacy) {
-      const id = clean(item.id, 80) || crypto.randomUUID();
-      await pool.query(`INSERT INTO admin_records(id, collection, data) VALUES($1, 'leads', $2::jsonb) ON CONFLICT(id) DO NOTHING`, [id, JSON.stringify({ ...item, id, source: item.source || 'website', status: item.status || 'new' })]);
-    }
-  }
-  // If a local development store is deliberately copied to production during migration, preserve its records too.
-  const localStore = readJsonFile(STORE_FILE, {});
-  for (const collection of ['leads','blogs','projects','categories','seo','activity','users','siteImages']) {
-    for (const item of (Array.isArray(localStore[collection]) ? localStore[collection] : [])) {
-      if (!item?.id) continue;
-      await pool.query('INSERT INTO admin_records(id, collection, data) VALUES($1,$2,$3::jsonb) ON CONFLICT(id) DO NOTHING', [item.id, collection, JSON.stringify(item)]);
-    }
-  }
-  for (const item of (Array.isArray(localStore.media) ? localStore.media : [])) {
-    if (!item?.id || !item?.data) continue;
-    await pool.query('INSERT INTO admin_media(id,filename,mime_type,data) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING', [item.id, item.filename || 'blog-image', item.mimeType || 'image/jpeg', Buffer.from(item.data, 'base64')]);
-  }
-  if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
-    if (String(process.env.ADMIN_PASSWORD).length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters.');
-    const existing = await findUserByEmail(process.env.ADMIN_EMAIL.toLowerCase());
-    if (!existing) {
-      const user = { id: crypto.randomUUID(), email: process.env.ADMIN_EMAIL.toLowerCase(), name: process.env.ADMIN_NAME || 'Clearbot Super Admin', role: 'super_admin', active: true, passwordHash: await hashPassword(process.env.ADMIN_PASSWORD), createdAt: new Date().toISOString() };
-      await putRecord('users', user);
-      console.log(`Initial super admin created for ${user.email}`);
-    }
-  }
-  console.log('Admin storage: PostgreSQL connected and schema ready.');
-}
-
-async function listRecords(collection) {
-  if (useDatabase) {
-    const { rows } = await pool.query('SELECT data FROM admin_records WHERE collection=$1 ORDER BY created_at DESC', [collection]);
-    return rows.map(r => r.data);
-  }
-  const store = readFallbackStore();
-  return Array.isArray(store[collection]) ? store[collection] : [];
-}
-async function getRecord(collection, id) {
-  if (useDatabase) {
-    const { rows } = await pool.query('SELECT data FROM admin_records WHERE collection=$1 AND id=$2 LIMIT 1', [collection, id]);
-    return rows[0]?.data || null;
-  }
-  return (await listRecords(collection)).find(item => item.id === id) || null;
-}
-async function putRecord(collection, record) {
-  if (useDatabase) {
-    await pool.query(`INSERT INTO admin_records(id, collection, data, updated_at) VALUES($1,$2,$3::jsonb,NOW())
-      ON CONFLICT(id) DO UPDATE SET collection=EXCLUDED.collection, data=EXCLUDED.data, updated_at=NOW()`, [record.id, collection, JSON.stringify(record)]);
-    return record;
-  }
-  const store = readFallbackStore();
-  store[collection] = Array.isArray(store[collection]) ? store[collection] : [];
-  const index = store[collection].findIndex(item => item.id === record.id);
-  if (index >= 0) store[collection][index] = record; else store[collection].unshift(record);
-  writeFallbackStore(store);
-  return record;
-}
-async function saveLeadRecord(lead) {
-  await putRecord('leads', lead);
-  // Keep the original enquiries.json export in sync during local development.
-  // The Admin store remains the primary source; database deployments use PostgreSQL.
-  if (!useDatabase) {
-    const existing = readJsonFile(ENQUIRIES_FILE, []);
-    const records = Array.isArray(existing) ? existing : [];
-    const index = records.findIndex(item => item && item.id === lead.id);
-    if (index >= 0) records[index] = lead;
-    else records.unshift(lead);
-    fs.writeFileSync(ENQUIRIES_FILE, JSON.stringify(records, null, 2) + '\n');
-  }
-  return lead;
-}
-async function deleteRecord(collection, id) {
-  if (useDatabase) { await pool.query('DELETE FROM admin_records WHERE collection=$1 AND id=$2', [collection, id]); return; }
-  const store = readFallbackStore();
-  store[collection] = (store[collection] || []).filter(item => item.id !== id);
-  writeFallbackStore(store);
-}
-async function findUserByEmail(email) {
-  return (await listRecords('users')).find(user => user.email.toLowerCase() === email.toLowerCase()) || null;
-}
-async function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const key = await scrypt(String(password), salt, 64);
-  return `scrypt$${salt}$${Buffer.from(key).toString('hex')}`;
-}
-async function verifyPassword(password, stored) {
-  try {
-    const [scheme, salt, key] = String(stored).split('$');
-    if (scheme !== 'scrypt' || !salt || !key) return false;
-    const derived = Buffer.from(await scrypt(String(password), salt, 64));
-    const expected = Buffer.from(key, 'hex');
-    return expected.length === derived.length && crypto.timingSafeEqual(expected, derived);
-  } catch { return false; }
-}
-function signSession(userId) {
-  const payload = Buffer.from(JSON.stringify({ sub: userId, exp: Date.now() + SESSION_TTL })).toString('base64url');
-  const signature = crypto.createHmac('sha256', sessionSecret).update(payload).digest('base64url');
-  return `${payload}.${signature}`;
-}
-function verifySession(token) {
-  try {
-    const [payload, signature] = String(token).split('.');
-    const expected = crypto.createHmac('sha256', sessionSecret).update(payload).digest();
-    const actual = Buffer.from(signature, 'base64url');
-    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return parsed.exp > Date.now() ? parsed.sub : null;
-  } catch { return null; }
-}
-function cookies(req) {
-  const output = {};
-  for (const item of String(req.headers.cookie || '').split(';')) {
-    const index = item.indexOf('='); if (index > 0) output[item.slice(0, index).trim()] = decodeURIComponent(item.slice(index + 1).trim());
-  }
-  return output;
-}
-async function requireUser(req, res, roles = null) {
-  const token = cookies(req).cb_admin_session;
-  const userId = token && verifySession(token);
-  if (!userId) { json(res, 401, { error: 'Please sign in to continue.' }); return null; }
-  const user = await getRecord('users', userId);
-  if (!user || !user.active) { json(res, 401, { error: 'Your admin session is no longer active.' }); return null; }
-  if (roles && !roles.includes(user.role)) { json(res, 403, { error: 'You do not have permission to perform this action.' }); return null; }
-  return user;
-}
-async function logActivity(user, action, entity, entityId, meta = {}) {
-  const record = { id: crypto.randomUUID(), userId: user?.id || null, userEmail: user?.email || 'system', action, entity, entityId: entityId || '', meta, createdAt: new Date().toISOString() };
-  await putRecord('activity', record);
-}
-function safeUser(user) { return { id: user.id, email: user.email, name: user.name, role: user.role, active: user.active }; }
 async function consumeRateLimit(scope, identity, limit, windowMs) {
   const now = Date.now();
   const bucketKey = makeRateLimitKey(scope, identity);
@@ -295,38 +142,6 @@ async function releaseRateLimit(scope, identity, windowMs) {
 function htmlEscape(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function sanitizeHtml(input) { return sanitizeBlogHtml(input); }
 
-async function sendEnquiryEmail(enquiry, channel = 'Website') {
-  if (!transporter) { console.warn('SMTP is not configured; enquiry saved but email notification was not sent.'); return false; }
-  const fields = [
-    ['Enquiry ID', enquiry.id], ['Received via', channel], ['Customer', enquiry.fullName], ['Company', enquiry.company],
-    ['Email', enquiry.email], ['Phone', enquiry.phone], ['Job title', enquiry.jobTitle],
-    ['Country', enquiry.country], ['Region / City', enquiry.region], ['Industry', enquiry.industry],
-    ['Waterbody type', enquiry.waterbodyType], ['Cleaning needs', Array.isArray(enquiry.cleaningNeeds) ? enquiry.cleaningNeeds.join(', ') : ''],
-    ['Waterbody name', enquiry.waterbodyName], ['Area', enquiry.area ? `${enquiry.area} ${enquiry.areaUnit || ''}` : ''],
-    ['Project timeline', enquiry.projectTimeline], ['Project details', enquiry.projectDetails], ['Any comments or suggestions', enquiry.comments],
-    ['Interest / message', enquiry.useCase || enquiry.projectDetails || enquiry.formType || 'General enquiry'],
-    ['Form type', enquiry.formType], ['Form ID', enquiry.formId],
-    ['Source page', enquiry.sourcePage || 'Manual entry'], ['Received at', enquiry.createdAt],
-    ...Object.entries(enquiry.formFields || {}).slice(0, 40).map(([key, value]) => [`Form field: ${key}`, value]),
-  ];
-  const text = fields.map(([label, value]) => `${label}: ${value || '-'}`).join('\n');
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
-    to: NOTIFY_TO,
-    subject: `New Clearbot enquiry: ${enquiry.fullName || 'New lead'} (${String(enquiry.id).slice(0, 8)})`,
-    text,
-    html: `<div style="font-family:Arial,sans-serif;max-width:680px"><h2 style="color:#07566b">New Clearbot enquiry</h2><table cellpadding="9" cellspacing="0" style="border-collapse:collapse;width:100%">${fields.map(([label,value]) => `<tr><td style="background:#f2f7f8;border-bottom:1px solid #dae7e9;font-weight:bold;width:150px">${htmlEscape(label)}</td><td style="border-bottom:1px solid #dae7e9">${htmlEscape(value || '-')}</td></tr>`).join('')}</table><p style="color:#667">Open the Clearbot Admin Panel to manage this lead.</p></div>`,
-  });
-  return true;
-}
-function setSessionCookie(res, token) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `cb_admin_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL / 1000)}${secure}`);
-}
-function clearSessionCookie(res) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `cb_admin_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
-}
 function leadFromPayload(body, source = 'website') {
   const cleanFields = body.formFields && typeof body.formFields === 'object' && !Array.isArray(body.formFields)
     ? Object.fromEntries(Object.entries(body.formFields).slice(0, 40).map(([key, value]) => [clean(key, 120), clean(value, 2000)])) : {};
@@ -353,6 +168,9 @@ function normalizeLeadUpdate(body, current) {
 
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
+  const routeGroup = resolveApiRouteGroup(pathname);
+  // Keep a stable domain label available for structured diagnostics during migration.
+  req.apiRouteGroup = routeGroup;
   const method = req.method;
 
   if (method === 'GET' && pathname === '/api/health') return json(res, 200, { status: 'ok', service: 'Clearbot website API', storage: useDatabase ? 'postgresql' : 'local-json', emailConfigured: Boolean(transporter) });
@@ -448,13 +266,7 @@ async function handleApi(req, res, url) {
     return json(res, 200, { partners });
   }
   if (method === 'GET' && pathname === '/api/public/site-images') {
-    const manifest = readJsonFile(SITE_IMAGE_MANIFEST, []);
-    const overrides = await listRecords('siteImages');
-    const images = manifest.map((item) => {
-      const saved = overrides.find((entry) => entry.id === item.id) || {};
-      return { id: item.id, url: saved.url || '', videoUrl: saved.videoUrl || '' };
-    });
-    return json(res, 200, { images });
+    return siteImageController.getPublic(res);
   }
   if (method === 'GET' && pathname === '/api/public/seo') {
     const pagePath = clean(url.searchParams.get('path') || '/', 300);
@@ -681,38 +493,8 @@ async function handleApi(req, res, url) {
         errors: failed
       });
     }
-    if (method === 'GET' && pathname === '/api/admin/site-images') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'});
-      const manifest = readJsonFile(SITE_IMAGE_MANIFEST, []);
-      const overrides = await listRecords('siteImages');
-      return json(res,200,{ images: manifest.map(item => { const saved = overrides.find(entry => entry.id === item.id) || {}; return { ...item, url: saved.url || '', videoUrl: saved.videoUrl || '' }; }) });
-    }
-    if (method === 'PUT' && pathname === '/api/admin/site-images') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'});
-      const body = await readBody(req);
-      const id = clean(body.id,240);
-      const manifest = readJsonFile(SITE_IMAGE_MANIFEST, []);
-      if (!manifest.some(item => item.id === id)) return json(res,404,{error:'Image slot not found.'});
-
-      const hasUrl = Object.prototype.hasOwnProperty.call(body, 'url');
-      const hasVideo = Object.prototype.hasOwnProperty.call(body, 'videoUrl');
-      if (!hasUrl && !hasVideo) return json(res,400,{error:'No media field supplied.'});
-
-      const urlValue = hasUrl ? clean(body.url,800) : undefined;
-      const videoValue = hasVideo ? clean(body.videoUrl,800) : undefined;
-      const validUpload = value => !value || /^\/api\/uploads\/[a-f0-9-]{20,80}$/i.test(value);
-      if (hasUrl && !validUpload(urlValue)) return json(res,400,{error:'Choose an image uploaded to the media library.'});
-      if (hasVideo && !validUpload(videoValue)) return json(res,400,{error:'Choose a video uploaded to the media library.'});
-
-      const existing = await getRecord('siteImages', id);
-      const record = { ...(existing || {}), id, updatedAt: new Date().toISOString(), updatedBy: user.email };
-      if (hasUrl) record.url = urlValue;
-      if (hasVideo) record.videoUrl = videoValue;
-      if (!record.url && !record.videoUrl) await deleteRecord('siteImages',id);
-      else await putRecord('siteImages',record);
-
-      await logActivity(user, (hasVideo ? videoValue : urlValue) ? 'updated' : 'reset', 'site_image', id);
-      return json(res,200,{ok:true,id,url:record.url || '',videoUrl:record.videoUrl || ''});
+    if (pathname === '/api/admin/site-images') {
+      return siteImageController.handleAdmin({ method, req, res, user, canContent });
     }
     if (method === 'GET' && pathname === '/api/admin/settings') {
       return json(res, 200, { notifyTo: NOTIFY_TO, emailConfigured: Boolean(transporter), database: useDatabase ? 'PostgreSQL' : 'Local JSON (development only)', roles: ['super_admin','sales','marketing'] });
@@ -887,18 +669,11 @@ const server = http.createServer(async (req, res) => {
       await handleApi(req, res, url);
       return;
     }
-    if (req.method !== 'GET' && req.method !== 'HEAD') return json(res,405,{error:'Method not allowed'});
-    let pathname; try { pathname=decodeURIComponent(url.pathname); } catch { return json(res,400,{error:'Invalid URL'}); }
-    if(pathname==='/') pathname='/index.html';
-    const filePath=path.resolve(ROOT,'.'+pathname);
-    if(!filePath.startsWith(ROOT+path.sep) && filePath!==ROOT) return json(res,403,{error:'Forbidden'});
-    fs.stat(filePath,(err,stat)=>{
-      if(err||!stat.isFile()) return json(res,404,{error:'Page not found'});
-      const ext=path.extname(filePath).toLowerCase(); const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.webp':'image/webp','.xml':'application/xml; charset=utf-8'};
-      res.writeHead(200,{'Content-Type':mime[ext]||'application/octet-stream','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()',...(process.env.NODE_ENV==='production'?{'Strict-Transport-Security':'max-age=31536000'}:{})}); if(req.method==='HEAD') return res.end(); fs.createReadStream(filePath).pipe(res);
-    });
+    // This process is an API-only service. Next.js owns all website pages and
+    // public assets; never expose files from the repository root here.
+    return json(res, 404, { error: 'API route not found.' });
   } catch(error) {
-    console.error('API error:',error);
+    console.error('API error:', { routeGroup: req.apiRouteGroup || resolveApiRouteGroup(url.pathname), message: error?.message || String(error) });
     if(!res.headersSent) json(res,500,{error:'Internal server error. Please try again.'});
   }
 });

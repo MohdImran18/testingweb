@@ -1,0 +1,76 @@
+'use strict';
+
+/** Authentication, session and authorization services. */
+function createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, getRecord, putRecord }) {
+  async function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const key = await scrypt(String(password), salt, 64);
+    return `scrypt$${salt}$${Buffer.from(key).toString('hex')}`;
+  }
+  async function verifyPassword(password, stored) {
+    try {
+      const [scheme, salt, key] = String(stored).split('$');
+      if (scheme !== 'scrypt' || !salt || !key) return false;
+      const derived = Buffer.from(await scrypt(String(password), salt, 64));
+      const expected = Buffer.from(key, 'hex');
+      return expected.length === derived.length && crypto.timingSafeEqual(expected, derived);
+    } catch { return false; }
+  }
+  function signSession(userId) {
+    const payload = Buffer.from(JSON.stringify({ sub: userId, exp: Date.now() + SESSION_TTL })).toString('base64url');
+    const signature = crypto.createHmac('sha256', sessionSecret).update(payload).digest('base64url');
+    return `${payload}.${signature}`;
+  }
+  function verifySession(token) {
+    try {
+      const [payload, signature] = String(token).split('.');
+      const expected = crypto.createHmac('sha256', sessionSecret).update(payload).digest();
+      const actual = Buffer.from(signature, 'base64url');
+      if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
+      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      return parsed.exp > Date.now() ? parsed.sub : null;
+    } catch { return null; }
+  }
+  function cookies(req) {
+    const output = {};
+    for (const item of String(req.headers.cookie || '').split(';')) {
+      const index = item.indexOf('=');
+      if (index <= 0) continue;
+      const name = item.slice(0, index).trim();
+      const rawValue = item.slice(index + 1).trim();
+      // A malformed percent-escape in an unrelated cookie must not crash
+      // authentication for the entire request.
+      try { output[name] = decodeURIComponent(rawValue); }
+      catch { output[name] = rawValue; }
+    }
+    return output;
+  }
+  async function requireUser(req, res, roles = null) {
+    const token = cookies(req).cb_admin_session;
+    const userId = token && verifySession(token);
+    if (!userId) { json(res, 401, { error: 'Please sign in to continue.' }); return null; }
+    const user = await getRecord('users', userId);
+    if (!user || !user.active) { json(res, 401, { error: 'Your admin session is no longer active.' }); return null; }
+    if (roles && !roles.includes(user.role)) { json(res, 403, { error: 'You do not have permission to perform this action.' }); return null; }
+    return user;
+  }
+  async function logActivity(user, action, entity, entityId, meta = {}) {
+    const record = { id: crypto.randomUUID(), userId: user?.id || null, userEmail: user?.email || 'system', action, entity, entityId: entityId || '', meta, createdAt: new Date().toISOString() };
+    await putRecord('activity', record);
+  }
+  function safeUser(user) { return { id: user.id, email: user.email, name: user.name, role: user.role, active: user.active }; }
+  function setSessionCookie(res, token) {
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `cb_admin_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL / 1000)}${secure}`);
+  }
+  function clearSessionCookie(res) {
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `cb_admin_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  }
+  return {
+    hashPassword, verifyPassword, signSession, verifySession, cookies,
+    requireUser, logActivity, safeUser, setSessionCookie, clearSessionCookie,
+  };
+}
+
+module.exports = { createAuthService };
