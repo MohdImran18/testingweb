@@ -8,13 +8,13 @@
 - Next.js frontend on port 3001, with `/api/*` proxied to the existing API
 
 ## Requirements
-- Node.js 20.9+ (Node 22 LTS recommended)
+- Node.js 26.14.0 (matches `.node-version` and CI)
 - npm 10+
 
 ## Run locally
 1. Extract this ZIP.
 2. Open a terminal in `Clearbot_Premium_Final_Website`.
-3. Install dependencies: `npm install`
+3. Install the exact locked dependencies: `npm ci`
 4. Start frontend and API together: `npm run dev`
 5. Open **http://localhost:3001**.
 
@@ -25,6 +25,9 @@ The API health check is available at `http://localhost:3001/api/health` (proxied
 - `npm start`
 - Frontend: http://localhost:3001
 - API: http://localhost:3000
+
+## API and static-file boundary
+The Node.js service on port 3000 handles `/api/*` routes only. It does not serve files from the repository root. Next.js serves website routes and files under `public/`.
 
 ## URL and content preservation
 All 30 original HTML pages are routed at their original `.html` paths through the Next.js app. Original page content, images, asset paths, internal links, external links, metadata titles, embedded styles, and inline scripts are retained. Source copies are in `public/original/`; images are in `public/assets/`.

@@ -26,6 +26,8 @@ jobs:
         run: npm ci
       - name: Check API syntax
         run: npm run check:server
+      - name: Type-check application
+        run: npx tsc --noEmit
       - name: Run unit and security tests
         run: npm test
       - name: Audit production dependencies
