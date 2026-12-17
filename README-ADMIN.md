@@ -52,12 +52,12 @@ Open Admin → Image manager and look for the separate **Homepage Hero Slider** 
 
 For wide desktop hero banners, use **1920 × 900 px** landscape images. The Image Manager shows the browser-detected current uploaded dimensions, file size, format and whether the image meets the recommended width. The current bundled slider sources are:
 
-| Slide | Image | Current dimensions | Recommended dimensions |
-|---|---|---:|---:|
-| 1 | Waterway cleanup | 1200 × 630 px | 1920 × 900 px |
-| 2 | Alligator Neo | 1920 × 900 px | 1920 × 900 px |
-| 3 | Class 2 Skimmer | 1920 × 900 px | 1920 × 900 px |
-| 4 | Class 3 Skimmer | 1920 × 900 px | 1920 × 900 px |
-| 5 | Fetch Skimmer | 1200 × 630 px | 1920 × 900 px |
+| Slide | Image            | Current dimensions | Recommended dimensions |
+| ----- | ---------------- | -----------------: | ---------------------: |
+| 1     | Waterway cleanup |      1200 × 630 px |          1920 × 900 px |
+| 2     | Alligator Neo    |      1920 × 900 px |          1920 × 900 px |
+| 3     | Class 2 Skimmer  |      1920 × 900 px |          1920 × 900 px |
+| 4     | Class 3 Skimmer  |      1920 × 900 px |          1920 × 900 px |
+| 5     | Fetch Skimmer    |      1200 × 630 px |          1920 × 900 px |
 
 The carousel is React-controlled: arrows and dots use React click handlers, autoplay advances every five seconds, and touch swipe works on mobile. Keep `data/site-image-manifest.json` and the five files under `public/assets` in the deployment.

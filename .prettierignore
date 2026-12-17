@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+build/
+
+# Legacy generated/static website content copied from the original site.
+public/
+assets/
+*.html
+
+# Generated artefacts that are owned by their tooling or source snapshots.
+package-lock.json
+data/
+database/
+next-env.d.ts
+*.tsbuildinfo

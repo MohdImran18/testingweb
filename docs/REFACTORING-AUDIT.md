@@ -49,6 +49,7 @@ These candidates have not been deleted in this pass.
 ## Validation status
 
 Passed in Phase 2:
+
 - `node --check server.js`
 - `node --check server/storage.js`
 - `node --check server/auth.js`
@@ -57,6 +58,7 @@ Passed in Phase 2:
 - `node --test tests/backend-modules.test.cjs` (5 tests)
 
 Not verified:
+
 - Full `npm test` suite (existing security tests require `sanitize-html`).
 - `npm run build` and `npm audit`.
 - HTTP startup/health check.
@@ -122,7 +124,6 @@ Reason: dependency installation did not complete within the available execution 
 - No SEO API endpoint, HTTP method, payload field, metadata field, or SEO page option was intentionally changed.
 - Validation for this phase: backend syntax and the dependency-free backend/route/controller tests; TypeScript/TSX syntax transpilation for changed frontend files. Full Next.js build remains pending until dependencies are installed.
 
-
 ## Phase 9 update – Leads section extraction (2026-12-06)
 
 - Extracted the Leads & Enquiry Management UI (filters, table, status changes, detail drawer, follow-up notes, and manual enquiry modal) into `app/admin/components/sections/LeadsSection.tsx`.
@@ -139,7 +140,6 @@ Reason: dependency installation did not complete within the available execution 
 - Preserved `/api/admin/projects` endpoints, PATCH/POST/DELETE methods, payload fields, publication status values, confirmation before delete, and the existing content-role visibility condition.
 - Validation: `npm run check:server` passed; focused backend/route/controller tests passed 13/13; TypeScript transpilation syntax checks passed for `app/admin/page.tsx` and `ProjectsSection.tsx`.
 - Full dependency-backed TypeScript check, Next.js production build, and browser-level UI regression test remain pending because project dependencies are not installed in this workspace.
-
 
 ## Final consolidation check (2026-12-06)
 
@@ -159,7 +159,6 @@ Reason: dependency installation did not complete within the available execution 
 6. Deploy only after the above gates pass; no production deployment was made as part of this refactor.
 
 The completed Phase 1–10 changes are included in this source snapshot. The items above are known outstanding tasks, not claims of completion.
-
 
 ## Consolidation pass – 2026-12-06
 

@@ -27,7 +27,6 @@ The site-image manifest has been flattened to one array of slot objects. Embedde
 
 This patch is a hardening baseline, not a certification. Still required: shared/distributed rate limiting and bot protection for public forms; full CSRF/CORS review; authorization tests for every admin role and endpoint; unit/integration/E2E tests; database migrations and query pagination; object storage for uploaded media; CSP migration; dependency/security scans; monitoring/alerting; staging deployment and rollback drills; production load and penetration tests; repository branch protection and required reviews.
 
-
 ## Render PostgreSQL connection mode
 
 For a Render web service and Render Postgres database in the same workspace and region, use the database's **Internal Database URL** and set `DATABASE_SSL=false`. Do not include `sslmode` or `ssl` query parameters in that internal URL. The application now rejects a contradictory URL rather than silently applying unexpected TLS settings. For connections from outside Render, use the External Database URL with TLS enabled and certificate verification enabled. Never disable TLS for external database connections.

@@ -7,9 +7,10 @@ export async function adminApi<T = unknown>(url: string, options: RequestInit = 
   });
   const data: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = data && typeof data === "object" && "error" in data
-      ? String((data as { error?: unknown }).error || `Request failed (${response.status})`)
-      : `Request failed (${response.status})`;
+    const message =
+      data && typeof data === "object" && "error" in data
+        ? String((data as { error?: unknown }).error || `Request failed (${response.status})`)
+        : `Request failed (${response.status})`;
     throw new Error(message);
   }
   return data as T;

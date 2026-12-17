@@ -16,14 +16,22 @@ export function SettingsSection({ settings }: { settings: SettingsSnapshot | nul
         <p>Every website and manually added enquiry is configured to notify the recipient below.</p>
         <div className="cb-admin-setting-line">
           <Mail />
-          <div><b>sid@clearbot.org</b><small>Enquiry notification recipient</small></div>
+          <div>
+            <b>sid@clearbot.org</b>
+            <small>Enquiry notification recipient</small>
+          </div>
           <span className="cb-setting-value">Configured</span>
         </div>
         <div className={`cb-admin-config-status ${settings?.emailConfigured ? "good" : "warn"}`}>
           {settings?.emailConfigured ? <CheckCircle2 /> : <AlertCircle />}
-          {settings?.emailConfigured ? "SMTP credentials detected" : "SMTP credentials required to send actual email"}
+          {settings?.emailConfigured
+            ? "SMTP credentials detected"
+            : "SMTP credentials required to send actual email"}
         </div>
-        <p className="cb-admin-help">Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM in the Render Environment settings. The recipient can be changed with ENQUIRY_NOTIFY_TO.</p>
+        <p className="cb-admin-help">
+          Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM in the Render Environment
+          settings. The recipient can be changed with ENQUIRY_NOTIFY_TO.
+        </p>
       </section>
       <section className="cb-admin-card">
         <span className="cb-admin-kicker">DATA STORAGE</span>
@@ -31,18 +39,30 @@ export function SettingsSection({ settings }: { settings: SettingsSnapshot | nul
         <p>Admin records are stored in the configured data store.</p>
         <div className="cb-admin-setting-line">
           <Activity />
-          <div><b>{settings?.database || "Checking…"}</b><small>Current storage provider</small></div>
-          <span className={`cb-setting-value ${postgres ? "good" : "warn"}`}>{postgres ? "Persistent" : "Development"}</span>
+          <div>
+            <b>{settings?.database || "Checking…"}</b>
+            <small>Current storage provider</small>
+          </div>
+          <span className={`cb-setting-value ${postgres ? "good" : "warn"}`}>
+            {postgres ? "Persistent" : "Development"}
+          </span>
         </div>
-        <p className="cb-admin-help">For the hosted demo and production, configure a Render PostgreSQL database using DATABASE_URL. Local JSON storage is only a development fallback and may be lost on ephemeral hosting.</p>
+        <p className="cb-admin-help">
+          For the hosted demo and production, configure a Render PostgreSQL database using
+          DATABASE_URL. Local JSON storage is only a development fallback and may be lost on
+          ephemeral hosting.
+        </p>
       </section>
       <section className="cb-admin-card">
         <span className="cb-admin-kicker">ACCESS CONTROL</span>
         <h3>Team roles</h3>
         <div className="cb-role-explainer">
-          <b>Super Admin</b><span>Full access to leads, blogs, SEO, users and settings.</span>
-          <b>Sales</b><span>Lead inbox, manual entry, assignments, follow-ups and exports.</span>
-          <b>Marketing</b><span>Blog editor, categories, image uploads and SEO management.</span>
+          <b>Super Admin</b>
+          <span>Full access to leads, blogs, SEO, users and settings.</span>
+          <b>Sales</b>
+          <span>Lead inbox, manual entry, assignments, follow-ups and exports.</span>
+          <b>Marketing</b>
+          <span>Blog editor, categories, image uploads and SEO management.</span>
         </div>
       </section>
     </div>

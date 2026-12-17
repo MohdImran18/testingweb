@@ -11,6 +11,8 @@
     "start:api": "node server.js",
     "start:web": "node start-web.js",
     "check:server": "node --check server.js && node --check server/storage.js && node --check server/auth.js && node --check server/email.js && node --check start-web.js && node --check server/routes/route-groups.js && node --check server/routes/site-images.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "node --test",
     "audit:prod": "npm audit --omit=dev --audit-level=high"
   },
@@ -33,6 +35,7 @@
     "@types/node": "^22.19.0",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.1.17",
     "typescript": "^5.9.3"
   }

@@ -9,15 +9,15 @@
 
 ## Backend module boundaries
 
-| Module | Responsibility |
-|---|---|
-| `server.js` | Process startup, dependency wiring, HTTP dispatch, API route orchestration and graceful shutdown |
-| `server/storage.js` | PostgreSQL/JSON persistence adapter, record CRUD, and legacy enquiry migration |
-| `server/auth.js` | Password hashing, session signing/verification, cookie handling, authorization and activity logging |
-| `server/email.js` | Enquiry email formatting and SMTP delivery |
-| `lib/request-guard.cjs` | Client IP handling and rate-limit primitives |
-| `lib/blog-sanitizer.cjs` | Blog HTML sanitization |
-| `lib/media-signature.cjs` | Uploaded media signature validation |
+| Module                    | Responsibility                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------- |
+| `server.js`               | Process startup, dependency wiring, HTTP dispatch, API route orchestration and graceful shutdown    |
+| `server/storage.js`       | PostgreSQL/JSON persistence adapter, record CRUD, and legacy enquiry migration                      |
+| `server/auth.js`          | Password hashing, session signing/verification, cookie handling, authorization and activity logging |
+| `server/email.js`         | Enquiry email formatting and SMTP delivery                                                          |
+| `lib/request-guard.cjs`   | Client IP handling and rate-limit primitives                                                        |
+| `lib/blog-sanitizer.cjs`  | Blog HTML sanitization                                                                              |
+| `lib/media-signature.cjs` | Uploaded media signature validation                                                                 |
 
 ## Invariants to preserve during future refactoring
 
@@ -67,7 +67,6 @@ The Admin screen is still a single page composition for most feature panels. Lea
 - The supported page list remains owned by `app/admin/features/seo/types.ts` and is consumed by the extracted section.
 - Existing `/api/admin/seo` request method, payload shape, and marketing/super-admin visibility condition are unchanged.
 
-
 ## Phase 9 – Leads section extraction
 
 - `app/admin/components/sections/LeadsSection.tsx` owns the Leads UI presentation: search/status controls, enquiry table, lead detail drawer, activity notes, follow-up fields, and manual-enquiry modal.
@@ -79,7 +78,6 @@ The Admin screen is still a single page composition for most feature panels. Lea
 - `app/admin/components/sections/ProjectsSection.tsx` owns the Project Manager presentation: toolbar, controlled create/edit form, project table, status labels, action controls, and empty state.
 - `app/admin/page.tsx` remains responsible for role gating, project state, slug generation, API requests, confirmation prompts, and notices. The section receives typed state and callbacks and does not call the API directly.
 - Existing project endpoint paths, HTTP methods, payload shape, publication status semantics, and content-role authorization remain unchanged.
-
 
 ## Admin page extraction status
 

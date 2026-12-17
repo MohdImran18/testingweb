@@ -36,7 +36,6 @@ function pickField(values: Record<string, string>, ...aliases: string[]) {
   return "";
 }
 
-
 type HeroSlideDirection = "next" | "prev";
 
 /** Attach behaviour to the original, server-rendered carousel without recreating its slide markup. */
@@ -49,12 +48,19 @@ function installLegacyHeroCarousel(root: HTMLElement) {
 
   const slides = Array.from(track.querySelectorAll<HTMLElement>(":scope > .hero-slide"));
   const dots = Array.from(hero.querySelectorAll<HTMLButtonElement>(".hero-slide-dot"));
-  const previous = hero.querySelector<HTMLButtonElement>("[data-hero-prev], .hero-slide-arrow[aria-label='Previous slide']");
-  const next = hero.querySelector<HTMLButtonElement>("[data-hero-next], .hero-slide-arrow[aria-label='Next slide']");
+  const previous = hero.querySelector<HTMLButtonElement>(
+    "[data-hero-prev], .hero-slide-arrow[aria-label='Previous slide']",
+  );
+  const next = hero.querySelector<HTMLButtonElement>(
+    "[data-hero-next], .hero-slide-arrow[aria-label='Next slide']",
+  );
   const currentLabel = hero.querySelector<HTMLElement>("[data-hero-current], .hero-slide-current");
   if (slides.length < 2 || !previous || !next) return () => {};
 
-  let activeIndex = Math.max(0, slides.findIndex((slide) => slide.classList.contains("is-active")));
+  let activeIndex = Math.max(
+    0,
+    slides.findIndex((slide) => slide.classList.contains("is-active")),
+  );
   let leavingIndex: number | null = null;
   let direction: HeroSlideDirection = "next";
   let touchStartX: number | null = null;
@@ -131,7 +137,8 @@ function installLegacyHeroCarousel(root: HTMLElement) {
     const endX = event.changedTouches[0]?.clientX;
     if (touchStartX !== null && typeof endX === "number") {
       const delta = endX - touchStartX;
-      if (Math.abs(delta) > 45) goTo(activeIndex + (delta < 0 ? 1 : -1), delta < 0 ? "next" : "prev");
+      if (Math.abs(delta) > 45)
+        goTo(activeIndex + (delta < 0 ? 1 : -1), delta < 0 ? "next" : "prev");
     }
     touchStartX = null;
   };
@@ -192,7 +199,6 @@ const LEGACY_HERO_SLIDER_CSS = `
 @media (prefers-reduced-motion: reduce) { .legacy-site .hero.hero-carousel .hero-slides > .hero-slide { transition-duration: .01ms; } }
 `;
 
-
 // CB_CLIENT_LOGO_PINGPONG_V1
 function installClientLogoMarquee(root: HTMLElement) {
   const section = root.querySelector<HTMLElement>("#partners");
@@ -207,8 +213,7 @@ function installClientLogoMarquee(root: HTMLElement) {
   let paused = false;
   let destroyed = false;
 
-  const maxScroll = () =>
-    Math.max(0, track.scrollWidth - track.clientWidth);
+  const maxScroll = () => Math.max(0, track.scrollWidth - track.clientWidth);
 
   const stop = () => {
     if (frame) window.cancelAnimationFrame(frame);
@@ -319,27 +324,36 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
         : "/original/assets/home-hero-waterway-cleanup.jpg";
       img.classList.add("cb-image-fallback");
     };
-    const legacyImages = Array.from(document.querySelectorAll<HTMLImageElement>(".legacy-site img"));
+    const legacyImages = Array.from(
+      document.querySelectorAll<HTMLImageElement>(".legacy-site img"),
+    );
     const managedPartnerImages: HTMLImageElement[] = [];
     legacyImages.forEach((img) => img.addEventListener("error", imageFallback));
 
     // Apply admin-managed image replacements to every authored image slot.
     fetch("/api/public/site-images", { credentials: "same-origin" })
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
         if (cancelled || !Array.isArray(result?.images)) return;
-        const replacements = new Map<string, string>(result.images.filter((item: any) => item.url).map((item: any) => [item.id, item.url]));
-        document.querySelectorAll<HTMLImageElement>(".legacy-site img[data-cb-image-key]").forEach((img) => {
-          const replacement = replacements.get(img.dataset.cbImageKey || "");
-          if (replacement) img.src = replacement;
-        });
-      }).catch(() => {});
+        const replacements = new Map<string, string>(
+          result.images.filter((item: any) => item.url).map((item: any) => [item.id, item.url]),
+        );
+        document
+          .querySelectorAll<HTMLImageElement>(".legacy-site img[data-cb-image-key]")
+          .forEach((img) => {
+            const replacement = replacements.get(img.dataset.cbImageKey || "");
+            if (replacement) img.src = replacement;
+          });
+      })
+      .catch(() => {});
 
     // Remove all floating Call / WhatsApp controls, including their rails.
     const removeLegacyFloatingActions = () => {
-      document.querySelectorAll<HTMLElement>(
-        ".quick-contact-rail, .floating-contact-rail, .floating-contact-container, .whatsapp-float, .call-float"
-      ).forEach((node) => node.remove());
+      document
+        .querySelectorAll<HTMLElement>(
+          ".quick-contact-rail, .floating-contact-rail, .floating-contact-container, .whatsapp-float, .call-float",
+        )
+        .forEach((node) => node.remove());
 
       document.querySelectorAll<HTMLAnchorElement>(".legacy-site a[href]").forEach((link) => {
         const href = (link.getAttribute("href") || "").toLowerCase();
@@ -352,7 +366,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
 
         const floatingClass = /float|fixed|whatsapp|quick-contact|call-contact/.test(cls);
         const floatingParent = !!link.closest(
-          ".quick-contact-rail, .floating-contact-rail, .floating-contact-container, .floating-contact, .quick-contact-link"
+          ".quick-contact-rail, .floating-contact-rail, .floating-contact-container, .floating-contact, .quick-contact-link",
         );
         const fixedStyle = /position\s*:\s*fixed/i.test(link.getAttribute("style") || "");
 
@@ -378,9 +392,10 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
     let cleanupClientLogoMarquee = legacyRoot ? installClientLogoMarquee(legacyRoot) : undefined;
 
     void fetch("/api/public/client-partners", { credentials: "same-origin" })
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => (response.ok ? response.json() : null))
       .then(async (result) => {
-        if (cancelled || !Array.isArray(result?.partners) || !result.partners.length || !legacyRoot) return;
+        if (cancelled || !Array.isArray(result?.partners) || !result.partners.length || !legacyRoot)
+          return;
 
         const grid = legacyRoot.querySelector<HTMLElement>(".client-logo-grid");
         if (!grid) return;
@@ -420,8 +435,8 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
           images.map((img) =>
             typeof img.decode === "function"
               ? img.decode().catch(() => undefined)
-              : Promise.resolve()
-          )
+              : Promise.resolve(),
+          ),
         );
 
         if (!cancelled) {
@@ -446,7 +461,8 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
           </form>
         </div>`;
       const footer = legacyRoot.querySelector("footer");
-      if (footer) footer.before(section); else legacyRoot.appendChild(section);
+      if (footer) footer.before(section);
+      else legacyRoot.appendChild(section);
     }
 
     // Add a separate optional comments field to every public enquiry form.
@@ -454,7 +470,8 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       if (form.querySelector('textarea, [name="comments"]')) return;
       const field = document.createElement("label");
       field.className = "cb-comment-suggestion-field";
-      field.innerHTML = '<textarea name="comments" rows="3" maxlength="3000" placeholder="Any comments or suggestions?"></textarea>';
+      field.innerHTML =
+        '<textarea name="comments" rows="3" maxlength="3000" placeholder="Any comments or suggestions?"></textarea>';
       const submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
       if (submitButton && submitButton.parentNode) {
         submitButton.parentNode.insertBefore(field, submitButton);
@@ -475,12 +492,14 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       if (!form.reportValidity()) return;
 
       const submitter = (event as SubmitEvent).submitter;
-      const control = (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement)
-        ? submitter
-        : form.querySelector<SubmitControl>('button[type="submit"], input[type="submit"]');
-      const originalLabel = control instanceof HTMLInputElement
-        ? control.value
-        : control?.textContent || "Submit enquiry";
+      const control =
+        submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement
+          ? submitter
+          : form.querySelector<SubmitControl>('button[type="submit"], input[type="submit"]');
+      const originalLabel =
+        control instanceof HTMLInputElement
+          ? control.value
+          : control?.textContent || "Submit enquiry";
       const wasDisabled = control?.disabled || false;
       if (control) {
         control.disabled = true;
@@ -489,7 +508,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       }
 
       let feedback = form.querySelector<HTMLElement>(
-        '[data-enquiry-feedback], [role="status"], .form-feedback, .form-message, .form-status'
+        '[data-enquiry-feedback], [role="status"], .form-feedback, .form-message, .form-status',
       );
       if (!feedback) {
         feedback = document.createElement("div");
@@ -503,20 +522,74 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       feedback.textContent = "Sending your enquiry securely…";
 
       const raw = getFormValues(form);
-      const fullName = pickField(raw, "Full Name", "Name", "Your Name", "Contact Name", "fullName", "fullname")
-        || [pickField(raw, "First Name", "firstName"), pickField(raw, "Last Name", "lastName")].filter(Boolean).join(" ");
-      const email = pickField(raw, "Business Email", "Email", "Email Address", "Work Email", "Your Email", "emailAddress", "email");
-      const phoneNumber = pickField(raw, "Phone Number", "Phone", "Mobile", "Mobile Number", "Telephone", "Contact Number", "phone");
-      const phoneCountryCode = pickField(raw, "Phone Country Code", "Country Calling Code", "Dial Code");
+      const fullName =
+        pickField(raw, "Full Name", "Name", "Your Name", "Contact Name", "fullName", "fullname") ||
+        [pickField(raw, "First Name", "firstName"), pickField(raw, "Last Name", "lastName")]
+          .filter(Boolean)
+          .join(" ");
+      const email = pickField(
+        raw,
+        "Business Email",
+        "Email",
+        "Email Address",
+        "Work Email",
+        "Your Email",
+        "emailAddress",
+        "email",
+      );
+      const phoneNumber = pickField(
+        raw,
+        "Phone Number",
+        "Phone",
+        "Mobile",
+        "Mobile Number",
+        "Telephone",
+        "Contact Number",
+        "phone",
+      );
+      const phoneCountryCode = pickField(
+        raw,
+        "Phone Country Code",
+        "Country Calling Code",
+        "Dial Code",
+      );
       const phone = phoneNumber
-        ? (phoneNumber.trim().startsWith("+") ? phoneNumber : `${phoneCountryCode} ${phoneNumber}`.trim())
+        ? phoneNumber.trim().startsWith("+")
+          ? phoneNumber
+          : `${phoneCountryCode} ${phoneNumber}`.trim()
         : "";
-      const company = pickField(raw, "Company Name", "Company", "Organisation", "Organization", "Organisation Name", "company");
+      const company = pickField(
+        raw,
+        "Company Name",
+        "Company",
+        "Organisation",
+        "Organization",
+        "Organisation Name",
+        "company",
+      );
       const jobTitle = pickField(raw, "Job Title", "Designation", "Role", "Position", "jobTitle");
       const country = pickField(raw, "Country", "country");
-      const region = pickField(raw, "State / Region", "State", "Region", "City", "Location", "region");
+      const region = pickField(
+        raw,
+        "State / Region",
+        "State",
+        "Region",
+        "City",
+        "Location",
+        "region",
+      );
       const industry = pickField(raw, "Industry", "Sector", "Business Type", "industry");
-      const useCase = pickField(raw, "Use Case", "Message", "Project Details", "Enquiry", "Enquiry Details", "Requirements", "How can we help", "useCase");
+      const useCase = pickField(
+        raw,
+        "Use Case",
+        "Message",
+        "Project Details",
+        "Enquiry",
+        "Enquiry Details",
+        "Requirements",
+        "How can we help",
+        "useCase",
+      );
 
       if (!fullName || !email || !phone) {
         feedback.classList.add("is-error");
@@ -530,13 +603,25 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       }
 
       const payload = {
-        fullName, email, phone, company, jobTitle, country, region, industry, useCase, comments: pickField(raw, "comments"),
+        fullName,
+        email,
+        phone,
+        company,
+        jobTitle,
+        country,
+        region,
+        industry,
+        useCase,
+        comments: pickField(raw, "comments"),
         source: "website",
         sourcePage: `${window.location.pathname}${window.location.hash || ""}`,
         formId: form.id || "",
         formType: form.dataset.enquiryType || form.dataset.enquiryForm || "website-enquiry",
         formFields: raw,
-        consent: Boolean(form.querySelector<HTMLInputElement>('input[type="checkbox"][name*="consent" i]')?.checked),
+        consent: Boolean(
+          form.querySelector<HTMLInputElement>('input[type="checkbox"][name*="consent" i]')
+            ?.checked,
+        ),
       };
 
       try {
@@ -547,15 +632,23 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
           body: JSON.stringify(payload),
         });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || `Submission failed (${response.status}). Please try again.`);
+        if (!response.ok)
+          throw new Error(
+            result.error || `Submission failed (${response.status}). Please try again.`,
+          );
         feedback.classList.add("is-success");
-        feedback.textContent = `Thank you, ${fullName}. Your enquiry has been received. Reference: ${String(result.enquiryId || "").slice(0, 8).toUpperCase()}. Our team will contact you.`;
+        feedback.textContent = `Thank you, ${fullName}. Your enquiry has been received. Reference: ${String(
+          result.enquiryId || "",
+        )
+          .slice(0, 8)
+          .toUpperCase()}. Our team will contact you.`;
         form.reset();
       } catch (error) {
         feedback.classList.add("is-error");
-        feedback.textContent = error instanceof Error
-          ? error.message
-          : "We could not submit your enquiry. Please check your connection and try again.";
+        feedback.textContent =
+          error instanceof Error
+            ? error.message
+            : "We could not submit your enquiry. Please check your connection and try again.";
       } finally {
         if (control) {
           control.disabled = wasDisabled;
@@ -570,7 +663,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
     const addedBlogNodes: HTMLElement[] = [];
     if (/blog\.html$/.test(window.location.pathname)) {
       fetch("/api/public/blogs", { credentials: "same-origin" })
-        .then((response) => response.ok ? response.json() : null)
+        .then((response) => (response.ok ? response.json() : null))
         .then((result) => {
           const grid = document.querySelector<HTMLElement>("#blogGrid");
           if (!grid || !Array.isArray(result?.blogs)) return;
@@ -597,7 +690,9 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
             tag.textContent = blog.category || "Clearbot Insights";
             const date = document.createElement("span");
             date.className = "insight-date";
-            date.textContent = blog.publishAt ? new Date(blog.publishAt).toLocaleDateString() : "Clear Robotics Insights";
+            date.textContent = blog.publishAt
+              ? new Date(blog.publishAt).toLocaleDateString()
+              : "Clear Robotics Insights";
             meta.append(tag, date);
             const heading = document.createElement("h3");
             heading.textContent = blog.title || "Clearbot Insight";
@@ -612,7 +707,8 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
             grid.appendChild(card);
             addedBlogNodes.push(card);
           }
-        }).catch(() => {});
+        })
+        .catch(() => {});
     }
 
     const load = async () => {
@@ -654,10 +750,11 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
     };
   }, [scripts]);
 
-
   return (
     <>
-      {links.map((href, i) => <link key={`${href}-${i}`} rel="stylesheet" href={href} />)}
+      {links.map((href, i) => (
+        <link key={`${href}-${i}`} rel="stylesheet" href={href} />
+      ))}
       <style id="cb-hide-floating-contact-before-paint">{`
         .legacy-site .floating-contact-rail,
         .legacy-site .floating-contact,
@@ -672,10 +769,15 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
           pointer-events: none !important;
         }
       `}</style>
-      {styles.map((css, i) => <style key={i} dangerouslySetInnerHTML={{ __html: css }} />)}
+      {styles.map((css, i) => (
+        <style key={i} dangerouslySetInnerHTML={{ __html: css }} />
+      ))}
       <div className="legacy-site" dangerouslySetInnerHTML={{ __html: body }} />
-      <style id="cb-dom-hero-slide-motion" dangerouslySetInnerHTML={{ __html: LEGACY_HERO_SLIDER_CSS }} />
-      <PremiumEffects/>
+      <style
+        id="cb-dom-hero-slide-motion"
+        dangerouslySetInnerHTML={{ __html: LEGACY_HERO_SLIDER_CSS }}
+      />
+      <PremiumEffects />
     </>
   );
 }
