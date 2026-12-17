@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
 import fs from "node:fs/promises";
 import path from "node:path";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import LegacyDocument from "@/components/LegacyDocument";
 import QuickContactForm from "@/components/QuickContactForm";
 import sanitizeBlogHtml from "@/lib/blog-sanitizer.cjs";
+import { asRecord, asString, childString } from "@/lib/json-guards.cjs";
+import { readSeoFields } from "@/lib/seo-fields.cjs";
+import type { PublicBlogDetail } from "@/lib/public-api";
 
 export const dynamic = "force-dynamic";
 const ROOT = path.join(process.cwd(), "public", "original");
 const API = "http://127.0.0.1:3000";
 
-async function apiJson(route: string) {
+/** Fetch an API route and return the parsed JSON as an unverified value. */
+async function apiJson(route: string): Promise<unknown> {
   try {
     const response = await fetch(`${API}${route}`, { cache: "no-store" });
     if (!response.ok) return null;
@@ -19,6 +24,35 @@ async function apiJson(route: string) {
     return null;
   }
 }
+
+/** Read a `/api/public/blog/:slug` payload, preserving the previous optional-field shape. */
+function readPublicBlog(payload: unknown): PublicBlogDetail | null {
+  const blog = asRecord(asRecord(payload)?.blog);
+  if (!blog) return null;
+  const seo = asRecord(blog.seo);
+  return {
+    id: asString(blog.id),
+    slug: asString(blog.slug) ?? "",
+    title: asString(blog.title),
+    excerpt: asString(blog.excerpt),
+    category: asString(blog.category),
+    author: asString(blog.author),
+    featuredImage: asString(blog.featuredImage),
+    imageAlt: asString(blog.imageAlt),
+    status: asString(blog.status),
+    publishAt: asString(blog.publishAt),
+    updatedAt: asString(blog.updatedAt),
+    content: asString(blog.content),
+    seo: seo
+      ? {
+          title: asString(seo.title),
+          description: asString(seo.description),
+          keywords: asString(seo.keywords),
+        }
+      : undefined,
+  };
+}
+
 function pagePath(slug: string[] = []) {
   return slug.length ? `/${slug.join("/")}` : "/";
 }
@@ -30,16 +64,23 @@ async function getPage(file: string) {
     const html = await fs.readFile(path.join(ROOT, safe), "utf8");
     const head = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] || "";
     const rawBody = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] || "";
-    const styles = [...head.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]);
+    const styles = [...head.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].flatMap((m) => {
+      const css = m[1];
+      return css === undefined ? [] : [css];
+    });
     const links = [...head.matchAll(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/gi)]
-      .map((m) => m[1])
+      .flatMap((m) => {
+        const href = m[1];
+        return href === undefined ? [] : [href];
+      })
       .filter((href) => /^(https?:)?\/\//.test(href));
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
       .map((m) => {
-        const src = m[1].match(/src=["']([^"']+)["']/i)?.[1];
-        const id = m[1].match(/id=["']([^"']+)["']/i)?.[1];
-        const type = m[1].match(/type=["']([^"']+)["']/i)?.[1];
-        return src ? { src, id, type } : { code: m[2], id, type };
+        const attributes = m[1] ?? "";
+        const src = attributes.match(/src=["']([^"']+)["']/i)?.[1];
+        const id = attributes.match(/id=["']([^"']+)["']/i)?.[1];
+        const type = attributes.match(/type=["']([^"']+)["']/i)?.[1];
+        return src ? { src, id, type } : { code: m[2] ?? "", id, type };
       })
       .filter(
         (item) =>
@@ -61,9 +102,9 @@ async function getPage(file: string) {
       const manifest: unknown = JSON.parse(manifestText);
       if (Array.isArray(manifest)) {
         for (const item of manifest) {
-          if (item && typeof item.id === "string" && typeof item.src === "string") {
-            imageSources.set(item.id, item.src);
-          }
+          const id = childString(item, "id");
+          const src = childString(item, "src");
+          if (id && src) imageSources.set(id, src);
         }
       }
     } catch (error) {
@@ -78,7 +119,7 @@ async function getPage(file: string) {
         if (!srcMatch) return tag;
         const key = `${safe}::${imageIndex++}`;
         let updatedTag = tag;
-        if (/^data:image\//i.test(srcMatch[2])) {
+        if (/^data:image\//i.test(srcMatch[2] ?? "")) {
           const replacement = imageSources.get(key);
           if (
             replacement &&
@@ -114,36 +155,36 @@ export async function generateMetadata({
   const { slug = [] } = await params;
   const route = pagePath(slug);
   const seoResult = await apiJson(`/api/public/seo?path=${encodeURIComponent(route)}`);
-  const seo = seoResult?.seo;
-  let blog: any = null;
+  const seo = readSeoFields(seoResult);
+  let blog: PublicBlogDetail | null = null;
   if (slug.length >= 2 && slug[0] === "blog") {
     const result = await apiJson(`/api/public/blog/${encodeURIComponent(slug.slice(1).join("/"))}`);
-    blog = result?.blog || null;
+    blog = readPublicBlog(result);
   }
   const legacy = await getPage(slug.length ? `${slug.join("/")}.html` : "index.html");
   const title =
-    seo?.title ||
+    seo.title ||
     blog?.seo?.title ||
     blog?.title ||
     legacy?.title ||
     "Clear Robotics | Cleaner Waterways for a Healthier Planet";
   const description =
-    seo?.description ||
+    seo.description ||
     blog?.seo?.description ||
     blog?.excerpt ||
     legacy?.description ||
     "Unmanned electric and solar-powered waterway-cleanup vessels, aquatic weed collection and smart marine operations.";
-  const canonical = seo?.canonical || undefined;
-  const robotsValue = seo?.robots || "index,follow";
+  const canonical = seo.canonical || undefined;
+  const robotsValue = seo.robots || "index,follow";
   const noindex = robotsValue.toLowerCase().includes("noindex");
   const nofollow = robotsValue.toLowerCase().includes("nofollow");
-  const ogTitle = seo?.ogTitle || blog?.seo?.title || title;
-  const ogDescription = seo?.ogDescription || description;
-  const ogImage = seo?.ogImage || blog?.featuredImage || undefined;
+  const ogTitle = seo.ogTitle || blog?.seo?.title || title;
+  const ogDescription = seo.ogDescription || description;
+  const ogImage = seo.ogImage || blog?.featuredImage || undefined;
   return {
     title,
     description,
-    keywords: seo?.keywords || blog?.seo?.keywords || undefined,
+    keywords: seo.keywords || blog?.seo?.keywords || undefined,
     alternates: canonical ? { canonical } : undefined,
     robots: { index: !noindex, follow: !nofollow },
     openGraph: {
@@ -161,12 +202,12 @@ export default async function Page({ params }: { params: Promise<{ slug?: string
   if (slug.length === 1 && slug[0] === "news") redirect("/blog");
   if (slug.length >= 2 && slug[0] === "blog") {
     const result = await apiJson(`/api/public/blog/${encodeURIComponent(slug.slice(1).join("/"))}`);
-    const blog = result?.blog;
+    const blog = readPublicBlog(result);
     if (!blog) notFound();
     return (
       <main className="cb-published-blog">
         <header className="cb-published-blog-header">
-          <a href="/">CLEARBOT</a>
+          <Link href="/">CLEARBOT</Link>
           <a href="/blog.html">Insights &amp; articles</a>
         </header>
         <article className="cb-published-blog-article">

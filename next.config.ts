@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  async redirects() {
+  redirects() {
     return [
       {
         source: "/original/index.html",
@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  async rewrites() {
+  rewrites() {
     return [
       {
         source: "/api/:path*",
@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  async headers() {
+  headers() {
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "SAMEORIGIN" },

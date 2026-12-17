@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { asRecord, asString } from "@/lib/json-guards.cjs";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let blogs: { slug: string; updatedAt?: string; publishAt?: string }[] = [];
   try {
     const response = await fetch("http://127.0.0.1:3000/api/public/blogs", { cache: "no-store" });
-    if (response.ok) blogs = (await response.json()).blogs || [];
+    if (response.ok) {
+      const payload: unknown = await response.json();
+      const items = asRecord(payload)?.blogs;
+      if (Array.isArray(items)) {
+        blogs = items.flatMap((item) => {
+          const slug = asString(asRecord(item)?.slug);
+          if (!slug) return [];
+          return [
+            {
+              slug,
+              updatedAt: asString(asRecord(item)?.updatedAt),
+              publishAt: asString(asRecord(item)?.publishAt),
+            },
+          ];
+        });
+      }
+    }
   } catch {
     // The API may be unavailable during a static build or local tooling run.
   }

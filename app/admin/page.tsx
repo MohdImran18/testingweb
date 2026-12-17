@@ -4,16 +4,20 @@ import { Field, Modal, Stat } from "./components/AdminPrimitives";
 import { AdminShell } from "./components/AdminShell";
 import { SettingsSection } from "./components/sections/SettingsSection";
 import { LeadsSection } from "./components/sections/LeadsSection";
-import { SeoSection } from "./components/sections/SeoSection";
+import {
+  SeoSection,
+  createDefaultSeoForm,
+  type SeoFormValues,
+} from "./components/sections/SeoSection";
 import { ProjectsSection } from "./components/sections/ProjectsSection";
 import { adminApi } from "./lib/admin-api";
+import { readFileAsDataUrl } from "./lib/read-file";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDownToLine,
   ArrowUpRight,
-  Bell,
   BookOpen,
   Check,
   CirclePlus,
@@ -22,7 +26,6 @@ import {
   Globe,
   ImagePlus,
   LayoutDashboard,
-  Menu,
   Pencil,
   Plus,
   RefreshCw,
@@ -30,20 +33,18 @@ import {
   Search,
   Settings,
   Shield,
-  SlidersHorizontal,
   Sparkles,
-  Tag,
   Trash2,
   Users,
   X,
-  Eye,
   CheckCircle2,
   AlertCircle,
   LoaderCircle,
 } from "lucide-react";
 
+import type { DashboardSnapshot, AdminSettingsSnapshot } from "./features/dashboard/types";
 import type { User } from "./features/team/types";
-import type { Lead } from "./features/leads/types";
+import type { Lead, LeadPatch } from "./features/leads/types";
 import {
   leadStatuses as statuses,
   leadStatusLabels as statusLabels,
@@ -77,8 +78,8 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [dashboard, setDashboard] = useState<any>(null);
-  const [settings, setSettings] = useState<any>(null);
+  const [dashboard, setDashboard] = useState<DashboardSnapshot | null>(null);
+  const [settings, setSettings] = useState<AdminSettingsSnapshot | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [leadSearch, setLeadSearch] = useState("");
   const [leadStatus, setLeadStatus] = useState("all");
@@ -127,16 +128,10 @@ export default function AdminPage() {
   const editorRef = useRef<HTMLDivElement>(null);
   const [seoPages, setSeoPages] = useState<SeoPage[]>([]);
   const [seoPath, setSeoPath] = useState("/");
-  const [seoForm, setSeoForm] = useState({
-    title: "",
-    description: "",
-    keywords: "",
-    canonical: "",
-    robots: "index,follow",
-    ogTitle: "",
-    ogDescription: "",
-    ogImage: "",
-  });
+  const [seoForm, setSeoForm] = useState<SeoFormValues>(() => createDefaultSeoForm());
+  // Tracks the page whose saved SEO fields are currently in `seoForm`, so a
+  // page switch rewrites the form without an extra render pass.
+  const [seoSyncedKey, setSeoSyncedKey] = useState("");
   const [users, setUsers] = useState<User[]>([]);
   const [newUser, setNewUser] = useState({ name: "", email: "", password: "", role: "sales" });
   const [newUserOpen, setNewUserOpen] = useState(false);
@@ -149,7 +144,10 @@ export default function AdminPage() {
     setError("");
     const me = await api<{ user: User }>("/api/admin/auth/me");
     setUser(me.user);
-    const base = await Promise.all([api("/api/admin/dashboard"), api("/api/admin/settings")]);
+    const base = await Promise.all([
+      api<DashboardSnapshot>("/api/admin/dashboard"),
+      api<AdminSettingsSnapshot>("/api/admin/settings"),
+    ]);
     setDashboard(base[0]);
     setSettings(base[1]);
     if (me.user.role !== "marketing") {
@@ -179,11 +177,21 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    loadAll()
-      .catch(() => {
+    // The load is asynchronous, so it runs inside an async IIFE with its own
+    // error handling rather than synchronously in the effect body.
+    let cancelled = false;
+    void (async () => {
+      try {
+        await loadAll();
+      } catch {
         window.location.href = "/admin/login";
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loadAll]);
   useEffect(() => {
     if (notice) {
@@ -191,38 +199,34 @@ export default function AdminPage() {
       return () => clearTimeout(t);
     }
   }, [notice]);
-  useEffect(() => {
-    const selected = seoPages.find((p) => p.path === seoPath);
-    setSeoForm({
-      ...{
-        title: "",
-        description: "",
-        keywords: "",
-        canonical: "",
-        robots: "index,follow",
-        ogTitle: "",
-        ogDescription: "",
-        ogImage: "",
-      },
-      ...(selected?.fields || {}),
-    });
-  }, [seoPath, seoPages]);
+  // Keep the SEO editor in sync with the selected page. Adjusting state during
+  // render (instead of in an effect) avoids a second render with stale fields.
+  const selectedSeoPage = seoPages.find((p) => p.path === seoPath);
+  const seoSyncKey = `${seoPath}::${JSON.stringify(selectedSeoPage?.fields || {})}`;
+  if (seoSyncedKey !== seoSyncKey) {
+    setSeoSyncedKey(seoSyncKey);
+    setSeoForm(createDefaultSeoForm(selectedSeoPage?.fields || {}));
+  }
   useEffect(() => {
     if (editorRef.current && editingBlog) editorRef.current.innerHTML = blog.content || "";
-  }, [editingBlog, blog.id]);
+  }, [editingBlog, blog.id, blog.content]);
 
   async function refreshLeads() {
-    const r = await api<{ leads: Lead[] }>(
-      `/api/admin/leads?status=${encodeURIComponent(leadStatus)}&q=${encodeURIComponent(leadSearch)}`,
-    );
-    setLeads(r.leads);
+    try {
+      const r = await api<{ leads: Lead[] }>(
+        `/api/admin/leads?status=${encodeURIComponent(leadStatus)}&q=${encodeURIComponent(leadSearch)}`,
+      );
+      setLeads(r.leads);
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
-  async function openLead(lead: Lead) {
+  function openLead(lead: Lead) {
     setSelectedLead(lead);
     setFollowUp(lead.followUpAt || "");
     setLeadNote("");
   }
-  async function saveLeadPatch(id: string, patch: any) {
+  async function saveLeadPatch(id: string, patch: LeadPatch) {
     setBusy(true);
     setError("");
     try {
@@ -248,7 +252,7 @@ export default function AdminPage() {
       setManual({ ...emptyLead });
       setManualOpen(false);
       await refreshLeads();
-      const d = await api("/api/admin/dashboard");
+      const d = await api<DashboardSnapshot>("/api/admin/dashboard");
       setDashboard(d);
       setNotice("Manual enquiry saved. Check its notification status in the lead details.");
     } catch (err) {
@@ -352,6 +356,14 @@ export default function AdminPage() {
       setError((err as Error).message);
     }
   }
+  async function refreshPartners() {
+    try {
+      const result = await api<{ partners: ClientPartner[] }>("/api/admin/client-partners");
+      setPartners(result.partners);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   function createBlog() {
     setBlog(emptyBlog());
@@ -426,17 +438,27 @@ export default function AdminPage() {
       setError((e as Error).message);
     }
   }
+  /** Upload an image and insert it at the caret in the rich-text blog editor. */
+  async function insertEditorImage(file?: File) {
+    if (!file) return;
+    try {
+      const dataUrl = await readFileAsDataUrl(file, "Image read failed");
+      const r = await api<{ url: string }>("/api/admin/uploads", {
+        method: "POST",
+        body: JSON.stringify({ filename: file.name, dataUrl }),
+      });
+      editorRef.current?.focus();
+      document.execCommand("insertImage", false, r.url);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
   async function uploadImage(file?: File) {
     if (!file) return;
     setBusy(true);
     setError("");
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error("Could not read image."));
-        reader.readAsDataURL(file);
-      });
+      const dataUrl = await readFileAsDataUrl(file, "Could not read image.");
       const r = await api<{ url: string }>("/api/admin/uploads", {
         method: "POST",
         body: JSON.stringify({ filename: file.name, dataUrl }),
@@ -545,12 +567,7 @@ export default function AdminPage() {
       if (!/^image\/(jpeg|png|webp|gif|svg\+xml)$/.test(file.type))
         throw new Error("Use JPG, PNG, WEBP, GIF or SVG logo files.");
       if (file.size > 5 * 1024 * 1024) throw new Error("Logo must be 5 MB or smaller.");
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error("Could not read logo."));
-        reader.readAsDataURL(file);
-      });
+      const dataUrl = await readFileAsDataUrl(file, "Could not read logo.");
       const uploaded = await api<{ url: string }>("/api/admin/uploads", {
         method: "POST",
         body: JSON.stringify({ filename: file.name, dataUrl }),
@@ -606,12 +623,7 @@ export default function AdminPage() {
       if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type))
         throw new Error("Use JPG, PNG, WEBP or GIF images.");
       if (file.size > 5 * 1024 * 1024) throw new Error("Image must be 5 MB or smaller.");
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error("Could not read image."));
-        reader.readAsDataURL(file);
-      });
+      const dataUrl = await readFileAsDataUrl(file, "Could not read image.");
       const uploaded = await api<{ url: string }>("/api/admin/uploads", {
         method: "POST",
         body: JSON.stringify({ filename: file.name, dataUrl }),
@@ -638,12 +650,7 @@ export default function AdminPage() {
       if (!/^video\/(mp4|webm|quicktime)$/.test(file.type))
         throw new Error("Use MP4, WebM or MOV video.");
       if (file.size > 30 * 1024 * 1024) throw new Error("Video must be 30 MB or smaller.");
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error("Could not read video."));
-        reader.readAsDataURL(file);
-      });
+      const dataUrl = await readFileAsDataUrl(file, "Could not read video.");
       const uploaded = await api<{ url: string }>("/api/admin/uploads", {
         method: "POST",
         body: JSON.stringify({ filename: file.name, dataUrl }),
@@ -971,8 +978,8 @@ export default function AdminPage() {
         setError("");
         setEditingBlog(false);
       }}
-      onRefresh={refresh}
-      onLogout={logout}
+      onRefresh={() => void refresh()}
+      onLogout={() => void logout()}
     >
       {error && (
         <div className="cb-admin-alert error">
@@ -999,9 +1006,9 @@ export default function AdminPage() {
             <div>
               <span className="cb-admin-kicker">CLEARBOT BUSINESS OVERVIEW</span>
               <h2>Good to see you, {user.name.split(" ")[0]}.</h2>
-              <p>Here's what's happening across your website and enquiry pipeline.</p>
+              <p>Here&apos;s what&apos;s happening across your website and enquiry pipeline.</p>
             </div>
-            <button className="cb-admin-secondary" onClick={refresh}>
+            <button className="cb-admin-secondary" onClick={() => void refresh()}>
               <RefreshCw size={15} /> Refresh data
             </button>
           </div>
@@ -1138,7 +1145,7 @@ export default function AdminPage() {
           setLeadSearch={setLeadSearch}
           leadStatus={leadStatus}
           setLeadStatus={setLeadStatus}
-          refreshLeads={refreshLeads}
+          refreshLeads={() => void refreshLeads()}
           exportCsv={exportCsv}
           openLead={openLead}
           saveLeadPatch={saveLeadPatch}
@@ -1151,7 +1158,7 @@ export default function AdminPage() {
           setManualOpen={setManualOpen}
           manual={manual}
           setManual={setManual}
-          addManualLead={addManualLead}
+          addManualLead={(event) => void addManualLead(event)}
           busy={busy}
         />
       )}
@@ -1169,14 +1176,14 @@ export default function AdminPage() {
             setProject(emptyProject());
             setEditingProject(true);
           }}
-          onSave={saveProject}
-          onRefresh={refreshProjects}
+          onSave={(event) => void saveProject(event)}
+          onRefresh={() => void refreshProjects()}
           onEdit={(item) => {
             setProject(item);
             setEditingProject(true);
           }}
-          onToggle={toggleProject}
-          onDelete={deleteProject}
+          onToggle={(item) => void toggleProject(item)}
+          onDelete={(item) => void deleteProject(item)}
         />
       )}
       {section === "blogs" && canContent && (
@@ -1222,7 +1229,10 @@ export default function AdminPage() {
                       <button className="cb-admin-icon-button" onClick={() => editBlog(b)}>
                         <Pencil size={15} />
                       </button>
-                      <button className="cb-admin-icon-button danger" onClick={() => deleteBlog(b)}>
+                      <button
+                        className="cb-admin-icon-button danger"
+                        onClick={() => void deleteBlog(b)}
+                      >
                         <Trash2 size={15} />
                       </button>
                     </div>
@@ -1318,26 +1328,7 @@ export default function AdminPage() {
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp,image/gif"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const dataUrl = await new Promise<string>((resolve, reject) => {
-                          const reader = new FileReader();
-                          reader.onload = () => resolve(String(reader.result));
-                          reader.onerror = () => reject(new Error("Image read failed"));
-                          reader.readAsDataURL(f);
-                        });
-                        try {
-                          const r = await api<{ url: string }>("/api/admin/uploads", {
-                            method: "POST",
-                            body: JSON.stringify({ filename: f.name, dataUrl }),
-                          });
-                          editorRef.current?.focus();
-                          document.execCommand("insertImage", false, r.url);
-                        } catch (err) {
-                          setError((err as Error).message);
-                        }
-                      }}
+                      onChange={(e) => void insertEditorImage(e.target.files?.[0])}
                     />
                   </label>
                 </div>
@@ -1396,14 +1387,14 @@ export default function AdminPage() {
                   <button
                     className="cb-admin-primary full"
                     disabled={busy}
-                    onClick={() => saveBlog("published")}
+                    onClick={() => void saveBlog("published")}
                   >
                     <Check size={15} /> Publish article
                   </button>
                   <button
                     className="cb-admin-secondary full"
                     disabled={busy}
-                    onClick={() => saveBlog("draft")}
+                    onClick={() => void saveBlog("draft")}
                   >
                     <Save size={15} /> Save draft
                   </button>
@@ -1424,7 +1415,7 @@ export default function AdminPage() {
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp,image/gif"
-                      onChange={(e) => uploadImage(e.target.files?.[0])}
+                      onChange={(e) => void uploadImage(e.target.files?.[0])}
                     />
                   </label>
                   <label className="cb-admin-field">
@@ -1458,7 +1449,10 @@ export default function AdminPage() {
                       ))}
                     </select>
                   </label>
-                  <form className="cb-admin-add-category" onSubmit={addCategory}>
+                  <form
+                    className="cb-admin-add-category"
+                    onSubmit={(event) => void addCategory(event)}
+                  >
                     <input
                       value={categoryName}
                       onChange={(e) => setCategoryName(e.target.value)}
@@ -1552,7 +1546,7 @@ export default function AdminPage() {
                   placeholder="Search page, image or filename…"
                 />
               </label>
-              <button className="cb-admin-secondary" onClick={refresh}>
+              <button className="cb-admin-secondary" onClick={() => void refresh()}>
                 <RefreshCw size={15} /> Refresh
               </button>
             </div>
@@ -1600,7 +1594,7 @@ export default function AdminPage() {
                         ? "Admin uploaded replacement"
                         : slot.src.startsWith("data:")
                           ? "Embedded image"
-                          : slot.src.split("?")[0].split("/").pop() || "Website image";
+                          : slot.src.split("?")[0]?.split("/").pop() || "Website image";
                       const slide = heroSlideNumber(slot);
                       const requirement = imageRequirement(slot);
                       const actual = imageDimensions[slot.id] || "Loading…";
@@ -1699,14 +1693,14 @@ export default function AdminPage() {
                                 type="file"
                                 accept="image/png,image/jpeg,image/webp,image/gif"
                                 hidden
-                                onChange={(e) => uploadSiteImage(slot, e.target.files?.[0])}
+                                onChange={(e) => void uploadSiteImage(slot, e.target.files?.[0])}
                               />
                             </label>
                             {slot.url && (
                               <button
                                 className="cb-admin-secondary compact"
                                 disabled={busy}
-                                onClick={() => resetSiteImage(slot)}
+                                onClick={() => void resetSiteImage(slot)}
                               >
                                 Restore original
                               </button>
@@ -1719,14 +1713,16 @@ export default function AdminPage() {
                                     type="file"
                                     accept="video/mp4,video/webm,video/quicktime"
                                     hidden
-                                    onChange={(e) => uploadSiteVideo(slot, e.target.files?.[0])}
+                                    onChange={(e) =>
+                                      void uploadSiteVideo(slot, e.target.files?.[0])
+                                    }
                                   />
                                 </label>
                                 {slot.videoUrl && (
                                   <button
                                     className="cb-admin-secondary compact"
                                     disabled={busy}
-                                    onClick={() => resetSiteVideo(slot)}
+                                    onClick={() => void resetSiteVideo(slot)}
                                   >
                                     Remove Video
                                   </button>
@@ -1761,7 +1757,7 @@ export default function AdminPage() {
               <button
                 className="cb-admin-secondary compact"
                 disabled={busy}
-                onClick={importOriginalPartners}
+                onClick={() => void importOriginalPartners()}
               >
                 <ArrowDownToLine size={15} /> Import original logos
               </button>
@@ -1779,7 +1775,7 @@ export default function AdminPage() {
           {editingPartner && (
             <form
               className="cb-admin-card"
-              onSubmit={savePartner}
+              onSubmit={(event) => void savePartner(event)}
               style={{ display: "grid", gap: 14, marginBottom: 20 }}
             >
               <div className="cb-admin-card-heading">
@@ -1898,7 +1894,7 @@ export default function AdminPage() {
                       type="file"
                       accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
                       hidden
-                      onChange={(e) => uploadPartnerLogo(e.target.files?.[0])}
+                      onChange={(e) => void uploadPartnerLogo(e.target.files?.[0])}
                     />
                   </label>
                   <small>JPG, PNG, WEBP, GIF or SVG · Max 5 MB</small>
@@ -1942,14 +1938,7 @@ export default function AdminPage() {
                   by the homepage API.
                 </p>
               </div>
-              <button
-                className="cb-admin-icon-button"
-                onClick={() =>
-                  api<{ partners: ClientPartner[] }>("/api/admin/client-partners")
-                    .then((r) => setPartners(r.partners))
-                    .catch((e) => setError((e as Error).message))
-                }
-              >
+              <button className="cb-admin-icon-button" onClick={() => void refreshPartners()}>
                 <RefreshCw size={16} />
               </button>
             </div>
@@ -2010,13 +1999,13 @@ export default function AdminPage() {
                           </button>{" "}
                           <button
                             className="cb-admin-text-link"
-                            onClick={() => togglePartner(item)}
+                            onClick={() => void togglePartner(item)}
                           >
                             {item.active ? "Deactivate" : "Activate"}
                           </button>{" "}
                           <button
                             className="cb-admin-text-link"
-                            onClick={() => deletePartner(item)}
+                            onClick={() => void deletePartner(item)}
                           >
                             Delete
                           </button>
@@ -2043,7 +2032,7 @@ export default function AdminPage() {
           seoForm={seoForm}
           setSeoForm={setSeoForm}
           busy={busy}
-          onSubmit={saveSeo}
+          onSubmit={(event) => void saveSeo(event)}
         />
       )}
 
@@ -2082,7 +2071,7 @@ export default function AdminPage() {
                   <button
                     className="cb-admin-secondary compact"
                     disabled={u.id === user.id}
-                    onClick={() => toggleUser(u)}
+                    onClick={() => void toggleUser(u)}
                   >
                     {u.active ? "Disable" : "Enable"}
                   </button>
@@ -2096,7 +2085,7 @@ export default function AdminPage() {
               subtitle="Give the team member the correct access level."
               onClose={() => setNewUserOpen(false)}
             >
-              <form className="cb-admin-modal-form" onSubmit={addUser}>
+              <form className="cb-admin-modal-form" onSubmit={(event) => void addUser(event)}>
                 <div className="cb-admin-form-grid">
                   <Field label="Full name">
                     <input

@@ -1,0 +1,13 @@
+# Prettier baseline.
+#
+# The repository had no formatter configuration, so the first Prettier pass
+# rewrote whitespace across most files. Listing that commit here keeps
+# `git blame` pointing at the change that introduced each line rather than at
+# the formatting commit.
+#
+# Usage:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub's blame view honours this file automatically.
+
+# Format repository with Prettier (formatting only, no behaviour change)
+3bf4367f15eb78ec380c216f941c2223c81ece07

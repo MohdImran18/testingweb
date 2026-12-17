@@ -3,6 +3,7 @@ import "../admin.css";
 
 import { FormEvent, useState } from "react";
 import { LockKeyhole, Mail, ArrowRight, ShieldCheck, Eye, EyeOff } from "lucide-react";
+import { asRecord, asString } from "@/lib/json-guards.cjs";
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
@@ -21,14 +22,20 @@ export default function AdminLoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Unable to sign in.");
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(asString(asRecord(result)?.error) || "Unable to sign in.");
+      }
       window.location.href = "/admin";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    void submit(event);
   }
 
   return (
@@ -49,7 +56,7 @@ export default function AdminLoginPage() {
         <span className="cb-admin-kicker">SECURE WORKSPACE</span>
         <h1>Welcome back.</h1>
         <p>Sign in to manage Clearbot enquiries, content and website SEO.</p>
-        <form onSubmit={submit} className="cb-admin-form">
+        <form onSubmit={handleSubmit} className="cb-admin-form">
           <label>Email address</label>
           <div className="cb-admin-input-icon">
             <Mail size={17} />

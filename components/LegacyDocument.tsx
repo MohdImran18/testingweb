@@ -1,6 +1,8 @@
 "use client";
 import { useEffect } from "react";
 import PremiumEffects from "./PremiumEffects";
+import { asRecord, childString } from "@/lib/json-guards.cjs";
+import type { PublicBlogSummary } from "@/lib/public-api";
 
 type Props = {
   body: string;
@@ -308,7 +310,7 @@ function installClientLogoMarquee(root: HTMLElement) {
   };
 }
 
-export default function LegacyDocument({ body, styles, links, scripts, title }: Props) {
+export default function LegacyDocument({ body, styles, links, scripts }: Props) {
   useEffect(() => {
     const nodes: HTMLScriptElement[] = [];
     let cancelled = false;
@@ -332,12 +334,17 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
 
     // Apply admin-managed image replacements to every authored image slot.
     fetch("/api/public/site-images", { credentials: "same-origin" })
-      .then((response) => (response.ok ? response.json() : null))
+      .then((response) => (response.ok ? (response.json() as Promise<unknown>) : null))
       .then((result) => {
-        if (cancelled || !Array.isArray(result?.images)) return;
-        const replacements = new Map<string, string>(
-          result.images.filter((item: any) => item.url).map((item: any) => [item.id, item.url]),
-        );
+        if (cancelled) return;
+        const images = asRecord(result)?.images;
+        if (!Array.isArray(images)) return;
+        const replacements = new Map<string, string>();
+        for (const item of images) {
+          const id = childString(item, "id");
+          const url = childString(item, "url");
+          if (id && url) replacements.set(id, url);
+        }
         document
           .querySelectorAll<HTMLImageElement>(".legacy-site img[data-cb-image-key]")
           .forEach((img) => {
@@ -392,10 +399,10 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
     let cleanupClientLogoMarquee = legacyRoot ? installClientLogoMarquee(legacyRoot) : undefined;
 
     void fetch("/api/public/client-partners", { credentials: "same-origin" })
-      .then((response) => (response.ok ? response.json() : null))
+      .then((response) => (response.ok ? (response.json() as Promise<unknown>) : null))
       .then(async (result) => {
-        if (cancelled || !Array.isArray(result?.partners) || !result.partners.length || !legacyRoot)
-          return;
+        const partners = asRecord(result)?.partners;
+        if (cancelled || !Array.isArray(partners) || !partners.length || !legacyRoot) return;
 
         const grid = legacyRoot.querySelector<HTMLElement>(".client-logo-grid");
         if (!grid) return;
@@ -403,15 +410,17 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
         const fragment = document.createDocumentFragment();
         const images: HTMLImageElement[] = [];
 
-        for (const partner of result.partners) {
-          if (!partner || typeof partner.image !== "string" || !partner.image) continue;
+        for (const partner of partners) {
+          const image = childString(partner, "image");
+          if (!image) continue;
 
           const item = document.createElement("div");
           item.className = "client-logo";
 
           const img = document.createElement("img");
-          img.alt = String(partner.alt || partner.name || "Client partner logo");
-          img.src = partner.image;
+          img.alt =
+            childString(partner, "alt") || childString(partner, "name") || "Client partner logo";
+          img.src = image;
           img.addEventListener("error", imageFallback);
           managedPartnerImages.push(img);
           images.push(img);
@@ -631,14 +640,17 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
           credentials: "same-origin",
           body: JSON.stringify(payload),
         });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok)
+        const result: unknown = await response.json().catch(() => ({}));
+        if (!response.ok) {
           throw new Error(
-            result.error || `Submission failed (${response.status}). Please try again.`,
+            childString(result, "error") ||
+              `Submission failed (${response.status}). Please try again.`,
           );
+        }
+        const enquiryId = childString(result, "enquiryId") || "";
         feedback.classList.add("is-success");
         feedback.textContent = `Thank you, ${fullName}. Your enquiry has been received. Reference: ${String(
-          result.enquiryId || "",
+          enquiryId,
         )
           .slice(0, 8)
           .toUpperCase()}. Our team will contact you.`;
@@ -657,17 +669,31 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
         }
       }
     };
-    document.addEventListener("submit", submitEnquiry, true);
-
+    // `addEventListener` ignores returned promises, so wrap the async handler
+    // in a void-returning listener to keep rejections observable here.
+    const handleSubmit = (event: Event) => {
+      void submitEnquiry(event);
+    };
+    document.addEventListener("submit", handleSubmit, true);
     // Add published CMS articles to the existing Insights listing.
     const addedBlogNodes: HTMLElement[] = [];
     if (/blog\.html$/.test(window.location.pathname)) {
       fetch("/api/public/blogs", { credentials: "same-origin" })
-        .then((response) => (response.ok ? response.json() : null))
+        .then((response) => (response.ok ? (response.json() as Promise<unknown>) : null))
         .then((result) => {
           const grid = document.querySelector<HTMLElement>("#blogGrid");
-          if (!grid || !Array.isArray(result?.blogs)) return;
-          for (const blog of result.blogs) {
+          const items = asRecord(result)?.blogs;
+          if (!grid || !Array.isArray(items)) return;
+          for (const entry of items) {
+            const blog: PublicBlogSummary = {
+              slug: childString(entry, "slug") || "",
+              category: childString(entry, "category"),
+              featuredImage: childString(entry, "featuredImage"),
+              imageAlt: childString(entry, "imageAlt"),
+              title: childString(entry, "title"),
+              publishAt: childString(entry, "publishAt"),
+              excerpt: childString(entry, "excerpt"),
+            };
             const card = document.createElement("article");
             card.className = "insight-card";
             card.dataset.category = blog.category || "Clearbot Insights";
@@ -744,7 +770,7 @@ export default function LegacyDocument({ body, styles, links, scripts, title }: 
       cleanupClientLogoMarquee?.();
       legacyImages.forEach((img) => img.removeEventListener("error", imageFallback));
       managedPartnerImages.forEach((img) => img.removeEventListener("error", imageFallback));
-      document.removeEventListener("submit", submitEnquiry, true);
+      document.removeEventListener("submit", handleSubmit, true);
       addedBlogNodes.forEach((node) => node.remove());
       nodes.forEach((node) => node.remove());
     };

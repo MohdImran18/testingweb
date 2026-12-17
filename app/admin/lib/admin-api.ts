@@ -9,9 +9,14 @@ export async function adminApi<T = unknown>(url: string, options: RequestInit = 
   if (!response.ok) {
     const message =
       data && typeof data === "object" && "error" in data
-        ? String((data as { error?: unknown }).error || `Request failed (${response.status})`)
+        ? errorText((data as { error?: unknown }).error) || `Request failed (${response.status})`
         : `Request failed (${response.status})`;
     throw new Error(message);
   }
   return data as T;
+}
+
+/** Read a server-provided error message without stringifying arbitrary objects. */
+function errorText(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }

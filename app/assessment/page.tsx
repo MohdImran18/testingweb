@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { asRecord, asString } from "@/lib/json-guards.cjs";
 import {
   ArrowLeft,
   ArrowRight,
@@ -178,16 +179,25 @@ export default function AssessmentPage() {
           ].join("\n"),
         }),
       });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.error || "We could not submit your request. Please try again.");
-      setReference(data.enquiryId || "");
+      const data: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          asString(asRecord(data)?.error) || "We could not submit your request. Please try again.",
+        );
+      }
+      setReference(asString(asRecord(data)?.enquiryId) || "");
       setSubmitted(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  /** `onSubmit` is typed as void-returning; run the async handler and keep its
+   * rejections inside the form's own error state. */
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    void submit(event);
   }
 
   return (
@@ -224,7 +234,7 @@ export default function AssessmentPage() {
         </div>
 
         {!submitted ? (
-          <form className="assessment-card" onSubmit={submit}>
+          <form className="assessment-card" onSubmit={handleSubmit}>
             <div className="assessment-card-top">
               <div>
                 <span className="assessment-step-label">STEP {step} OF 4</span>

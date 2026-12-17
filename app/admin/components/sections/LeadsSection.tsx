@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Detail, Field, Modal } from "../AdminPrimitives";
-import type { Lead } from "../../features/leads/types";
+import type { Lead, LeadPatch } from "../../features/leads/types";
 import {
   leadStatuses as statuses,
   leadStatusLabels as statusLabels,
@@ -43,7 +43,7 @@ type Props = {
   refreshLeads: () => void;
   exportCsv: () => void;
   openLead: (lead: Lead) => void;
-  saveLeadPatch: (id: string, patch: any) => Promise<void>;
+  saveLeadPatch: (id: string, patch: LeadPatch) => Promise<void>;
   followUp: string;
   setFollowUp: (value: string) => void;
   leadNote: string;
@@ -162,7 +162,7 @@ export function LeadsSection(props: Props) {
                     <select
                       className={`cb-status-select status-${l.status}`}
                       value={l.status}
-                      onChange={(e) => saveLeadPatch(l.id, { status: e.target.value })}
+                      onChange={(e) => void saveLeadPatch(l.id, { status: e.target.value })}
                     >
                       {statuses.map((s) => (
                         <option key={s} value={s}>
@@ -227,7 +227,7 @@ export function LeadsSection(props: Props) {
               <span>Lead status</span>
               <select
                 value={selectedLead.status}
-                onChange={(e) => saveLeadPatch(selectedLead.id, { status: e.target.value })}
+                onChange={(e) => void saveLeadPatch(selectedLead.id, { status: e.target.value })}
               >
                 {statuses.map((s) => (
                   <option key={s} value={s}>
@@ -255,7 +255,7 @@ export function LeadsSection(props: Props) {
             <button
               className="cb-admin-primary full"
               onClick={() =>
-                saveLeadPatch(selectedLead.id, {
+                void saveLeadPatch(selectedLead.id, {
                   followUpAt: followUp,
                   assignedTo:
                     (document.getElementById("cb-assignee") as HTMLInputElement)?.value || "",
@@ -276,7 +276,7 @@ export function LeadsSection(props: Props) {
                 className="cb-admin-secondary full"
                 disabled={!leadNote.trim()}
                 onClick={() =>
-                  saveLeadPatch(selectedLead.id, { note: leadNote, noteBy: userName })
+                  void saveLeadPatch(selectedLead.id, { note: leadNote, noteBy: userName })
                     .then(() => setLeadNote(""))
                     .catch(() => {})
                 }

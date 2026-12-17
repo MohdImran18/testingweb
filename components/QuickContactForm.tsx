@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { formString } from "@/lib/form-values.cjs";
+import { asRecord, asString } from "@/lib/json-guards.cjs";
 
 export default function QuickContactForm() {
   const [busy, setBusy] = useState(false);
@@ -15,33 +17,35 @@ export default function QuickContactForm() {
     setMessage("");
     setError(false);
     try {
+      const fullName = formString(data, "fullName");
       const response = await fetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
-          fullName: data.get("fullName"),
-          email: data.get("email"),
-          phone: data.get("phone"),
+          fullName,
+          email: formString(data, "email"),
+          phone: formString(data, "phone"),
           useCase: "Website contact enquiry",
-          comments: String(data.get("comments") || "").trim(),
+          comments: formString(data, "comments"),
           source: "website",
           sourcePage: window.location.pathname,
           formType: "blog-contact",
           formFields: {
-            "Full Name": data.get("fullName"),
-            "Business Email": data.get("email"),
-            "Phone Number": data.get("phone"),
-            "Comments / Suggestions": data.get("comments"),
+            "Full Name": fullName,
+            "Business Email": formString(data, "email"),
+            "Phone Number": formString(data, "phone"),
+            "Comments / Suggestions": formString(data, "comments"),
           },
         }),
       });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok)
-        throw new Error(result.error || "Could not submit your enquiry. Please try again.");
-      setMessage(
-        `Thank you, ${String(data.get("fullName") || "").trim()}. Your enquiry has been received.`,
-      );
+      const result: unknown = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          asString(asRecord(result)?.error) || "Could not submit your enquiry. Please try again.",
+        );
+      }
+      setMessage(`Thank you, ${fullName}. Your enquiry has been received.`);
       form.reset();
     } catch (e) {
       setError(true);
@@ -51,13 +55,19 @@ export default function QuickContactForm() {
     }
   }
 
+  /** `onSubmit` is typed as void-returning; run the async handler and keep its
+   * rejections inside the component's own error state. */
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    void submit(event);
+  }
+
   return (
     <section className="cb-global-contact">
       <div className="cb-global-contact-inner">
         <span className="cb-global-contact-kicker">START A CONVERSATION</span>
         <h2>Tell us about your waterway project.</h2>
         <p>Share your contact details and our team will get in touch.</p>
-        <form onSubmit={submit}>
+        <form onSubmit={handleSubmit}>
           <label>
             <span>Full name</span>
             <input

@@ -19,6 +19,30 @@ export type Lead = {
   emailNotification?: string;
   notes?: { id: string; text: string; createdAt: string; by?: string }[];
 };
+/**
+ * Accepted body for `PATCH /api/admin/leads/:id`.
+ * Mirrors the `allowed` fields in `normalizeLeadUpdate()` in `server.js`,
+ * plus the optional follow-up note appended by the API.
+ */
+export type LeadPatch = {
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  jobTitle?: string;
+  country?: string;
+  region?: string;
+  industry?: string;
+  useCase?: string;
+  status?: string;
+  assignedTo?: string;
+  followUpAt?: string;
+  source?: string;
+  projectDetails?: string;
+  note?: string;
+  noteBy?: string;
+};
+
 export const leadStatuses = [
   "new",
   "contacted",
