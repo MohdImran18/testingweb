@@ -161,6 +161,51 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
     });
   }
 
+  async function updateRecordIfUnique(collection, record, field = 'slug') {
+    if (!collection || !record?.id || !['slug'].includes(field) || !record[field]) {
+      throw new TypeError('Unique record update requires a collection, record ID and non-empty slug.');
+    }
+    if (useDatabase) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [collection, `${field}:${record[field]}`]);
+        const existing = await client.query(
+          'SELECT 1 FROM admin_records WHERE collection=$1 AND data->>$2=$3 AND id<>$4 LIMIT 1',
+          [collection, field, record[field], record.id]
+        );
+        if (existing.rowCount) {
+          await client.query('ROLLBACK');
+          return { updated: false, record: null };
+        }
+        const result = await client.query(
+          'UPDATE admin_records SET data=$3::jsonb, updated_at=NOW() WHERE collection=$1 AND id=$2 RETURNING id',
+          [collection, record.id, JSON.stringify(record)]
+        );
+        if (!result.rowCount) {
+          await client.query('ROLLBACK');
+          return { updated: false, record: null };
+        }
+        await client.query('COMMIT');
+        return { updated: true, record };
+      } catch (error) {
+        try { await client.query('ROLLBACK'); } catch { /* preserve the original error */ }
+        if (error.code === '23505') return { updated: false, record: null };
+        throw error;
+      } finally { client.release(); }
+    }
+    return withCollectionLock(collection, async () => {
+      const store = readFallbackStore();
+      store[collection] = Array.isArray(store[collection]) ? store[collection] : [];
+      if (store[collection].some(item => item?.id !== record.id && item?.[field] === record[field])) return { updated: false, record: null };
+      const index = store[collection].findIndex(item => item?.id === record.id);
+      if (index < 0) return { updated: false, record: null };
+      store[collection][index] = record;
+      writeFallbackStore(store);
+      return { updated: true, record };
+    });
+  }
+
   async function saveLeadRecord(lead) {
     await putRecord('leads', lead);
     // Keep the original enquiries.json export in sync during local development.
@@ -186,7 +231,7 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
   }
   return {
     readFallbackStore, writeFallbackStore, initStorage, listRecords, getRecord,
-    putRecord, createRecordIfUnique, saveLeadRecord, deleteRecord, findUserByEmail,
+    putRecord, createRecordIfUnique, updateRecordIfUnique, saveLeadRecord, deleteRecord, findUserByEmail,
   };
 }
 
