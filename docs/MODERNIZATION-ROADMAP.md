@@ -455,3 +455,13 @@ Existing signed tokens without the new session-version claim are rejected after 
 - [x] Restrict system settings API and Settings navigation to Super Admin.
 - [x] Add regression tests for role-scoped dashboard metrics.
 
+
+
+### Content input validation and canonical URL integrity — Package #32
+
+- [x] Add shared canonical slug validation for project, blog and category creation.
+- [x] Reject malformed project/blog slug updates before persistence.
+- [x] Validate SEO paths as safe site-relative paths; reject external URLs, traversal, encoded traversal, query strings, fragments and malformed encodings.
+- [x] Add focused tests for valid and invalid slugs and SEO paths.
+- [x] Add the new policy module to server syntax checks.
+
