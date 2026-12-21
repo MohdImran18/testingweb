@@ -28,6 +28,7 @@ const { createSeoRecord } = require('./server/seo-domain');
 const { getAdminAccess } = require('./server/admin-access');
 const { isAllowedAdminMutation } = require('./server/admin-csrf');
 const { isValidContentSlug, isValidSeoPath } = require('./lib/content-input-policy.cjs');
+const { parseRecordId } = require('./lib/record-id-policy.cjs');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -330,7 +331,8 @@ async function handleApi(req, res, url) {
     const clientPartnerMatch = pathname.match(/^\/api\/admin\/client-partners\/([^/]+)$/);
     if (clientPartnerMatch && ['PATCH', 'DELETE'].includes(method)) {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const id = decodeURIComponent(clientPartnerMatch[1]);
+      const id = parseRecordId(clientPartnerMatch[1]);
+      if (!id) return json(res, 400, { error: 'Invalid partner ID.' });
       const current = await getRecord('clientPartners', id);
       if (!current) return json(res, 404, { error: 'Partner not found.' });
 
@@ -520,7 +522,7 @@ async function handleApi(req, res, url) {
     const leadMatch = pathname.match(/^\/api\/admin\/leads\/([^/]+)$/);
     if (leadMatch && method === 'PATCH') {
       if (!canLeads) return json(res, 403, { error: 'Lead management permission required.' });
-      const id = decodeURIComponent(leadMatch[1]); const current = await getRecord('leads', id);
+      const id = parseRecordId(leadMatch[1]); if (!id) return json(res, 400, { error: 'Invalid lead ID.' }); const current = await getRecord('leads', id);
       if (!current) return json(res, 404, { error: 'Lead not found.' });
       const body = await readBody(req); const updated = normalizeLeadUpdate(body, current);
       await saveLeadRecord(updated); await logActivity(user, 'updated', 'lead', id, { status: updated.status });
@@ -546,7 +548,8 @@ async function handleApi(req, res, url) {
     const projectMatch = pathname.match(/^\/api\/admin\/projects\/([^/]+)$/);
     if (projectMatch && ['PATCH', 'DELETE'].includes(method)) {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const id = decodeURIComponent(projectMatch[1]);
+      const id = parseRecordId(projectMatch[1]);
+      if (!id) return json(res, 400, { error: 'Invalid project ID.' });
       const current = await getRecord('projects', id);
       if (!current) return json(res, 404, { error: 'Project not found.' });
       if (method === 'DELETE') {
@@ -580,7 +583,7 @@ async function handleApi(req, res, url) {
     const blogMatch = pathname.match(/^\/api\/admin\/blogs\/([^/]+)$/);
     if (blogMatch && ['PATCH','DELETE'].includes(method)) {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const id = decodeURIComponent(blogMatch[1]); const current = await getRecord('blogs', id); if (!current) return json(res, 404, { error: 'Blog not found.' });
+      const id = parseRecordId(blogMatch[1]); if (!id) return json(res, 400, { error: 'Invalid blog ID.' }); const current = await getRecord('blogs', id); if (!current) return json(res, 404, { error: 'Blog not found.' });
       if (method === 'DELETE') { await deleteRecord('blogs', id); await logActivity(user, 'deleted', 'blog', id, { title: current.title }); return json(res, 200, { ok: true }); }
       const body = await readBody(req); const updated = normalizeBlogUpdate(body, current);
       if (body.slug !== undefined && (!isValidContentSlug(updated.slug) || (await listRecords('blogs')).some(b => b.id !== id && b.slug === updated.slug))) {
@@ -613,7 +616,7 @@ async function handleApi(req, res, url) {
     }
     const userMatch=pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
     if(userMatch && method==='PATCH') {
-      if(!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const id=decodeURIComponent(userMatch[1]); const existing=await getRecord('users',id); if(!existing) return json(res,404,{error:'User not found.'}); const body=await readBody(req); if(id===user.id && body.active===false) return json(res,400,{error:'You cannot disable your own account.'}); const updated={...existing};
+      if(!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const id=parseRecordId(userMatch[1]); if(!id) return json(res,400,{error:'Invalid user ID.'}); const existing=await getRecord('users',id); if(!existing) return json(res,404,{error:'User not found.'}); const body=await readBody(req); if(id===user.id && body.active===false) return json(res,400,{error:'You cannot disable your own account.'}); const updated={...existing};
       if(body.name!==undefined) updated.name=clean(body.name,140); const securityChanged=(body.active!==undefined && Boolean(body.active)!==Boolean(existing.active)) || Boolean(body.password); if(body.active!==undefined) updated.active=Boolean(body.active); if(['super_admin','sales','marketing'].includes(body.role)) updated.role=body.role; if(body.password){if(String(body.password).length<12) return json(res,400,{error:'Password must be at least 12 characters.'}); updated.passwordHash=await hashPassword(body.password);} if(securityChanged) updated.sessionVersion=(Number.isSafeInteger(existing.sessionVersion)&&existing.sessionVersion>=0?existing.sessionVersion:0)+1; await putRecord('users',updated); await logActivity(user,'updated','user',id); return json(res,200,{user:safeUser(updated)});
     }
     if (method === 'GET' && pathname === '/api/admin/activity') {
