@@ -26,6 +26,7 @@ const { createBlogDomain } = require('./server/blog-domain');
 const { createCategoryRecord } = require('./server/category-domain');
 const { createSeoRecord } = require('./server/seo-domain');
 const { getAdminAccess } = require('./server/admin-access');
+const { projectPublicRecord, blogPublicRecord } = require('./server/public-content');
 const { isAllowedAdminMutation } = require('./server/admin-csrf');
 const { isValidContentSlug, isValidSeoPath } = require('./lib/content-input-policy.cjs');
 const { parseRecordId } = require('./lib/record-id-policy.cjs');
@@ -229,16 +230,16 @@ async function handleApi(req, res, url) {
     const projects = (await listRecords('projects'))
       .filter(p => p.status === 'published')
       .sort((a,b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
-    return json(res, 200, { projects: projects.map(({ internalNotes, ...item }) => item) });
+    return json(res, 200, { projects: projects.map(projectPublicRecord) });
   }
   if (method === 'GET' && pathname === '/api/public/blogs') {
     const blogs = (await listRecords('blogs')).filter(b => b.status === 'published' || (b.status === 'scheduled' && b.publishAt && new Date(b.publishAt).getTime() <= Date.now())).sort((a,b) => String(b.publishAt || b.updatedAt).localeCompare(String(a.publishAt || a.updatedAt)));
-    return json(res, 200, { blogs: blogs.map(({ content, ...item }) => item) });
+    return json(res, 200, { blogs: blogs.map(blog => blogPublicRecord(blog)) });
   }
   if (method === 'GET' && pathname.startsWith('/api/public/blog/')) {
     const slug = decodeURIComponent(pathname.slice('/api/public/blog/'.length));
     const blog = (await listRecords('blogs')).find(b => b.slug === slug && (b.status === 'published' || (b.status === 'scheduled' && b.publishAt && new Date(b.publishAt).getTime() <= Date.now())));
-    return blog ? json(res, 200, { blog: { ...blog, content: sanitizeBlogHtml(blog.content) } }) : json(res, 404, { error: 'Blog not found.' });
+    return blog ? json(res, 200, { blog: blogPublicRecord(blog, { includeContent: true, sanitizeHtml: sanitizeBlogHtml }) }) : json(res, 404, { error: 'Blog not found.' });
   }
   if (method === 'GET' && pathname === '/api/public/client-partners') {
     const now = Date.now();
