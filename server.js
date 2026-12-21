@@ -20,6 +20,8 @@ const { filterAdminLeads } = require('./server/admin-leads');
 const { createLeadDomain } = require('./server/lead-domain');
 const { createProjectDomain } = require('./server/project-domain');
 const { createBlogDomain } = require('./server/blog-domain');
+const { createCategoryRecord } = require('./server/category-domain');
+const { createSeoRecord } = require('./server/seo-domain');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -92,6 +94,8 @@ const { createProjectRecord, normalizeProjectUpdate } = createProjectDomain({
 const { createBlogRecord, normalizeBlogUpdate } = createBlogDomain({
   clean, safeSlug, sanitizeHtml, safeContentUrl, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString()
 });
+const categoryDomain = createCategoryRecord({ clean, safeSlug, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString() });
+const seoDomain = createSeoRecord({ clean, now: () => new Date().toISOString() });
 function safeSlug(value) { return clean(value, 180).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 function safeContentUrl(value) {
   const url = clean(value, 1200);
@@ -586,14 +590,14 @@ async function handleApi(req, res, url) {
       if (!canContent) return json(res,403,{error:'Content management permission required.'}); return json(res,200,{categories:await listRecords('categories')});
     }
     if (pathname === '/api/admin/categories' && method === 'POST') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name) return json(res,400,{error:'Category name is required.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category={id:crypto.randomUUID(),name,slug,createdAt:new Date().toISOString()}; await putRecord('categories',category); await logActivity(user,'created','category',category.id); return json(res,201,{category});
+      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name) return json(res,400,{error:'Category name is required.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); await putRecord('categories',category); await logActivity(user,'created','category',category.id); return json(res,201,{category});
     }
     if (pathname === '/api/admin/seo' && method === 'GET') {
       if (!canContent) return json(res,403,{error:'SEO management permission required.'}); return json(res,200,{pages:await listRecords('seo')});
     }
     if (pathname === '/api/admin/seo' && method === 'PUT') {
       if (!canContent) return json(res,403,{error:'SEO management permission required.'}); const body=await readBody(req); const pagePath=clean(body.path,300); if(!pagePath.startsWith('/')) return json(res,400,{error:'Page path must start with /.'});
-      const id=`seo:${pagePath}`; const record={id,path:pagePath,fields:{title:clean(body.title,220),description:clean(body.description,500),keywords:clean(body.keywords,500),canonical:clean(body.canonical,500),robots:clean(body.robots,40)||'index,follow',ogTitle:clean(body.ogTitle,220),ogDescription:clean(body.ogDescription,500),ogImage:clean(body.ogImage,800)},updatedAt:new Date().toISOString(),updatedBy:user.email};
+      const record=seoDomain({ body, pagePath, updatedBy: user.email });
       await putRecord('seo',record); await logActivity(user,'updated','seo',pagePath); return json(res,200,{seo:record});
     }
     if (pathname === '/api/admin/users' && method === 'GET') {
