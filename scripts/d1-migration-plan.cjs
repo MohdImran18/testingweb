@@ -9,7 +9,8 @@ const KNOWN_COLLECTIONS = new Set([
 ]);
 
 function sqlString(value) {
-  return "'" + String(value ?? '').replace(/'/g, "''") + "'";
+  if (value === null || value === undefined) return 'NULL';
+  return "'" + String(value).replace(/'/g, "''") + "'";
 }
 
 function asIso(value) {
@@ -64,6 +65,13 @@ function analyzeSourceSnapshot(records, media) {
   if (recordsWithIdMismatch) warnings.push('Some JSON payload IDs differ from the PostgreSQL primary key; generated D1 records will retain the primary key and normalize data.id.');
   for (const collection of Object.keys(collections)) {
     if (!KNOWN_COLLECTIONS.has(collection)) warnings.push('Unmapped collection "' + collection + '" will be preserved in legacy_records.');
+  }
+  const mediaIds = new Set();
+  for (const row of media) {
+    if (!row.id) blockers.push('A source admin_media row has no ID.');
+    else if (mediaIds.has(String(row.id))) blockers.push('Duplicate media IDs exist in the source.');
+    mediaIds.add(String(row.id));
+    if (!Number.isSafeInteger(Number(row.size_bytes)) || Number(row.size_bytes) < 0) blockers.push('A media row has an invalid byte size.');
   }
   const mediaBytes = media.reduce((sum, row) => sum + Number(row.size_bytes || 0), 0);
   if (media.length) warnings.push('Media binaries are not exported; only metadata is staged for a later R2 transfer.');
