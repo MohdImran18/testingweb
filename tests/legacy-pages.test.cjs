@@ -208,3 +208,13 @@ test('robots and generated sitemap retain the intended public SEO routes', () =>
   assert.match(sitemap, /encodeURIComponent\(blog\.slug\)/);
   assert.match(sitemap, /https:\/\/www\.clearbot\.org/);
 });
+
+test('legacy renderer retains same-origin stylesheet links and product images use public asset URLs', () => {
+  const route = fs.readFileSync(CATCH_ALL_ROUTE, 'utf8');
+  const products = fs.readFileSync(path.join(ORIGINAL_DIR, 'products.html'), 'utf8');
+
+  assert.match(route, /rel\.includes\(['"]stylesheet['"]\)/, 'local and external stylesheet links must be preserved');
+  assert.match(route, /filter\(\(href\): href is string => typeof href === ['"]string['"]\)/);
+  assert.match(products, /src=['"]\/original\/assets\/unified-products\//, 'product listing images must use their actual public URL');
+  assert.doesNotMatch(products, /src=['"]assets\/unified-products\//, 'broken relative product image URLs must not return');
+});
