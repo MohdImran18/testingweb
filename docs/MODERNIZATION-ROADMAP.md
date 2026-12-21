@@ -409,3 +409,15 @@ Security review follow-ups remain: explicitly evaluate CSRF/origin defenses, rev
 - [x] Keep safe methods and non-admin endpoints outside this check.
 - [x] Preserve headerless non-browser integrations for compatibility; this is a defense-in-depth check alongside the HttpOnly, SameSite=Lax session cookie, not a complete CSRF guarantee for clients that omit browser origin metadata.
 - [x] Add focused regression tests and syntax validation.
+
+
+### Upload and media-serving hardening — Package #28
+
+- [x] Extract strict media data-URL parsing into `lib/media-upload-policy.cjs`.
+- [x] Enforce 5 MB image and 30 MB video limits on encoded input before decoding and again on decoded bytes.
+- [x] Require canonical Base64 and verify file signatures against the declared MIME type.
+- [x] Apply the explicit image/video MIME allowlist when serving both PostgreSQL and file-store media records.
+- [x] Return `X-Content-Type-Options: nosniff` and a generic inline filename for served media.
+- [x] Add focused upload-policy tests and syntax validation.
+
+The existing 42 MB request-body ceiling and content-management permission check are preserved. This does not add request-rate limiting or antivirus scanning; those remain separate operational controls.
