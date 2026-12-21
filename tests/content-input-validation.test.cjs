@@ -53,6 +53,7 @@ test('project payload validates types, status and record identity', () => {
   assert.equal(validateProjectPayload({ ...project, unexpected: 'extra' }), false);
   assert.equal(validateProjectPayload({ id: 'other', title: 'Update' }, { partial: true, recordId: 'project-1' }), false);
   assert.equal(validateProjectPayload({ id: 'project-1', status: 'draft' }, { partial: true, recordId: 'project-1' }), true);
+  assert.equal(validateProjectPayload({ id: 'project-1', status: 'draft', internalNotes: 'server-managed' }, { partial: true, recordId: 'project-1' }), true);
 });
 
 test('blog payload restricts nested SEO keys and field types', () => {
@@ -71,6 +72,7 @@ test('blog payload restricts nested SEO keys and field types', () => {
   assert.equal(validateBlogPayload({ ...blog, status: 'queued' }), false);
   assert.equal(validateBlogPayload({ ...blog, id: 'other' }), false);
   assert.equal(validateBlogPayload({ id: 'blog-1', title: 'Updated' }, { partial: true, recordId: 'blog-1' }), true);
+  assert.equal(validateBlogPayload({ id: 'blog-1', title: 'Updated', legacyReadOnly: { keep: true } }, { partial: true, recordId: 'blog-1' }), true);
 });
 
 test('category and SEO payloads reject malformed metadata', () => {
@@ -105,6 +107,7 @@ test('partner, site-image and upload payloads enforce typed fields', () => {
   }), true);
   assert.equal(validatePartnerPayload({ name: 'Partner', image: '/api/uploads/' + uploadId, priority: '10' }), false);
   assert.equal(validatePartnerPayload({ id: 'wrong', active: false }, { partial: true, recordId: 'right' }), false);
+  assert.equal(validatePartnerPayload({ id: 'right', active: false, origin: 'legacy-homepage' }, { partial: true, recordId: 'right' }), true);
   assert.equal(validateSiteImagePayload({ id: 'hero', url: '/api/uploads/' + uploadId }), true);
   assert.equal(validateSiteImagePayload({ id: 'hero', url: 'https://attacker.test/image.png' }), false);
   assert.equal(validateSiteImagePayload({ id: 'hero', videoUrl: 123 }), false);
