@@ -15,6 +15,7 @@ const { createAuthService } = require('./server/auth');
 const { createEmailService } = require('./server/email');
 const { resolveApiRouteGroup } = require('./server/routes/route-groups');
 const { createSiteImageController } = require('./server/routes/site-images');
+const { buildDashboardSummary } = require('./server/admin-dashboard');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -501,9 +502,7 @@ async function handleApi(req, res, url) {
     }
     if (method === 'GET' && pathname === '/api/admin/dashboard') {
       const [leads, blogs] = await Promise.all([listRecords('leads'), listRecords('blogs')]);
-      const counts = {}; for (const lead of leads) counts[lead.status || 'new'] = (counts[lead.status || 'new'] || 0) + 1;
-      const today = new Date().toISOString().slice(0,10);
-      return json(res, 200, { totalLeads: leads.length, newToday: leads.filter(l => String(l.createdAt || '').slice(0,10) === today).length, statuses: counts, totalBlogs: blogs.length, publishedBlogs: blogs.filter(b => b.status === 'published').length, drafts: blogs.filter(b => b.status === 'draft').length, recentLeads: canLeads ? leads.slice(0,8).map(({ notes, formFields, ...item }) => item) : [] });
+      return json(res, 200, buildDashboardSummary({ leads, blogs, canLeads }));
     }
     if (pathname === '/api/admin/leads' && method === 'GET') {
       if (!canLeads) return json(res, 403, { error: 'Lead management permission required.' });
