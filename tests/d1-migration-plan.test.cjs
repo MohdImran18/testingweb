@@ -71,3 +71,37 @@ test('generated SQL escapes single quotes in source data', () => {
 
   assert.match(sql, /O''Brien Ltd/);
 });
+
+
+test('generated migration SQL executes and passes in-memory SQLite integrity verification', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { verifySqlExport } = require('../scripts/verify-d1-migration.cjs');
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clearbot-d1-test-'));
+  const exportPath = path.join(tempDir, 'staging.sql');
+
+  try {
+    const records = [
+      user('admin-1', 'owner@example.test'),
+      { id: 'lead-1', collection: 'leads', data: { id: 'lead-1', company: "O'Brien Ltd" }, created_at: '2026-12-20T10:00:00Z' },
+      { id: 'legacy-1', collection: 'custom-settings', data: { id: 'legacy-1', flag: true }, created_at: '2026-12-20T10:00:00Z' },
+    ];
+    const media = [{ id: 'media-1', filename: 'hero.png', mime_type: 'image/png', size_bytes: 512, created_at: '2026-12-20T10:00:00Z' }];
+    fs.writeFileSync(exportPath, buildMigrationSql(records, media), { mode: 0o600 });
+
+    const report = verifySqlExport(exportPath);
+    assert.deepEqual(report, {
+      stagingRecords: 3,
+      mediaMetadataRows: 1,
+      adminUsers: 1,
+      compatibleScryptHashes: 1,
+      invalidJsonRows: 0,
+      invalidAdminPayloads: 0,
+      duplicateAdminEmails: 0,
+      verified: true,
+    });
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
