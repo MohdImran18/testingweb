@@ -19,7 +19,6 @@ test('migration preflight counts records without exposing payload values', () =>
     user('admin-1', 'owner@example.test'),
     { id: 'lead-1', collection: 'leads', data: { id: 'lead-1', fullName: 'Private Person' }, created_at: '2026-12-20T10:00:00Z' },
   ], [{ id: 'media-1', size_bytes: 2048 }]);
-
   assert.equal(report.sourceRecords, 2);
   assert.equal(report.adminUsers, 1);
   assert.equal(report.preservedScryptHashes, 1);
@@ -35,7 +34,6 @@ test('migration preflight blocks duplicate admin emails and incompatible passwor
     user('admin-1', 'owner@example.test'),
     user('admin-2', 'OWNER@example.test', 'bcrypt$not-compatible'),
   ], []);
-
   assert.equal(report.readyForSqlExport, false);
   assert.ok(report.blockers.some(item => item.includes('Duplicate admin email')));
   assert.ok(report.blockers.some(item => item.includes('scrypt password hash')));
@@ -45,15 +43,14 @@ test('migration preflight warns when a collection has no typed mapping', () => {
   const report = analyzeSourceSnapshot([
     { id: 'record-1', collection: 'unmapped-domain', data: { id: 'record-1' }, created_at: '2026-12-20T10:00:00Z' },
   ], []);
-
   assert.equal(report.readyForSqlExport, true);
   assert.ok(report.warnings.some(item => item.includes('legacy_records')));
 });
 
 test('generated SQL preserves primary IDs and scrypt hashes in JSON staging rows', () => {
-  const records = [user('admin-1', 'owner@example.test')];
-  const sql = buildMigrationSql(records, [{ id: 'media-1', filename: 'hero.png', mime_type: 'image/png', size_bytes: 512, created_at: '2026-12-20T10:00:00Z' }]);
-
+  const sql = buildMigrationSql([user('admin-1', 'owner@example.test')], [
+    { id: 'media-1', filename: 'hero.png', mime_type: 'image/png', size_bytes: 512, created_at: '2026-12-20T10:00:00Z' },
+  ]);
   assert.match(sql, /INSERT INTO legacy_records/);
   assert.match(sql, /admin-1/);
   assert.match(sql, /scrypt\$salt\$hash/);
@@ -61,39 +58,30 @@ test('generated SQL preserves primary IDs and scrypt hashes in JSON staging rows
   assert.match(sql, /legacy-media\/media-1/);
   assert.match(sql, /BEGIN TRANSACTION/);
   assert.match(sql, /COMMIT/);
-  assert.doesNotMatch(sql, /Private Person/);
 });
 
 test('generated SQL escapes single quotes in source data', () => {
   const sql = buildMigrationSql([
     { id: 'lead-1', collection: 'leads', data: { id: 'lead-1', company: "O'Brien Ltd" }, created_at: '2026-12-20T10:00:00Z' },
   ], []);
-
   assert.match(sql, /O''Brien Ltd/);
 });
 
-
-test('generated migration SQL executes and passes in-memory SQLite integrity verification', () => {
+test('generated migration SQL executes, populates typed projections and verifies admin hash compatibility', async () => {
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
+  const crypto = require('node:crypto');
+  const { promisify } = require('node:util');
+  const scrypt = promisify(crypto.scrypt);
   const { verifySqlExport } = require('../scripts/verify-d1-migration.cjs');
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clearbot-d1-test-'));
   const exportPath = path.join(tempDir, 'staging.sql');
 
   try {
-    const crypto = require('node:crypto');
-    const { promisify } = require('node:util');
-    const scrypt = promisify(crypto.scrypt);
-    const passwordHash = 'scrypt$test-salt
-  } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true });
-  }
-});
- + (await scrypt('fixture-password', 'test-salt', 64)).toString('hex');
-    const admin = user('admin-1', 'owner@example.test', passwordHash);
+    const passwordHash = 'scrypt$test-salt$' + (await scrypt('fixture-password', 'test-salt', 64)).toString('hex');
     const records = [
-      admin,
+      user('admin-1', 'owner@example.test', passwordHash),
       { id: 'lead-1', collection: 'leads', data: { id: 'lead-1', fullName: 'Fixture Lead', company: "O'Brien Ltd" }, created_at: '2026-12-20T10:00:00Z' },
       { id: 'blog-1', collection: 'blogs', data: { id: 'blog-1', slug: 'fixture-blog', title: 'Fixture Blog', status: 'published' }, created_at: '2026-12-20T10:00:00Z' },
       { id: 'project-1', collection: 'projects', data: { id: 'project-1', slug: 'fixture-project', title: 'Fixture Project' }, created_at: '2026-12-20T10:00:00Z' },
