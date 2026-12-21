@@ -16,7 +16,7 @@ test('dashboard summary preserves totals, status counts and UTC today count', ()
   assert.deepEqual(buildDashboardSummary({ leads, blogs, canLeads: true, now: fixedNow }), {
     totalLeads: 3,
     newToday: 2,
-    statuses: { new: 1, qualified: 1, new: 2 },
+    statuses: { new: 2, qualified: 1 },
     totalBlogs: 4,
     publishedBlogs: 2,
     drafts: 1,
