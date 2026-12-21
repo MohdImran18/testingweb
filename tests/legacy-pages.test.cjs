@@ -130,3 +130,81 @@ test('legacy and published blog routes retain SEO metadata fallbacks and social 
   assert.match(route, /openGraph:\s*\{[\s\S]*?title:\s*ogTitle,[\s\S]*?description:\s*ogDescription,[\s\S]*?images:/, 'Open Graph title, description and image metadata must be provided');
   assert.match(route, /blog\?\.seo\?\.title\s*\|\|\s*blog\?\.title/, 'published blog pages must use blog SEO/title fallbacks');
 });
+
+function walkFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const fullPath = path.join(directory, entry.name);
+    return entry.isDirectory() ? walkFiles(fullPath) : [fullPath];
+  });
+}
+
+test('legacy HTML and public CSS local asset references resolve to files in public', () => {
+  const publicRoot = path.join(REPO_ROOT, 'public');
+  const assetExtensions = new Set([
+    '.css', '.js', '.mjs', '.png', '.jpg', '.jpeg', '.webp', '.gif',
+    '.svg', '.ico', '.woff', '.woff2', '.ttf', '.otf', '.mp4',
+    '.webm', '.pdf', '.avif',
+  ]);
+  const missing = [];
+
+  function checkReference(reference, sourceFile) {
+    const raw = reference.trim().replace(/^['"]|['"]$/g, '');
+    if (!raw || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(raw)) return;
+
+    const pathname = raw.split(/[?#]/, 1)[0];
+    if (!pathname) return;
+    let decoded;
+    try { decoded = decodeURIComponent(pathname); }
+    catch { decoded = pathname; }
+
+    const extension = path.posix.extname(decoded).toLowerCase();
+    if (!assetExtensions.has(extension)) return;
+
+    // Legacy documents are rendered on flat App Router paths, so their relative
+    // "assets/..." URLs resolve from the site root just like "/assets/...".
+    const publicRelative = path.posix.normalize(decoded.replace(/^\/+/, '').replace(/^\.\//, ''));
+    const target = path.join(publicRoot, ...publicRelative.split('/'));
+    if (!target.startsWith(publicRoot + path.sep) || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
+      missing.push(`${path.relative(REPO_ROOT, sourceFile)} -> ${raw}`);
+    }
+  }
+
+  const htmlFilesOnDisk = walkFiles(ORIGINAL_DIR).filter((file) => file.toLowerCase().endsWith('.html'));
+  for (const file of htmlFilesOnDisk) {
+    const html = fs.readFileSync(file, 'utf8');
+    for (const match of html.matchAll(/(?:\bsrc|\bhref|\bposter|\bdata-src|\bdata-background|\bsrcset)\s*=\s*(["'])(.*?)\1/gi)) {
+      const value = match[2];
+      if (match[0].toLowerCase().includes('srcset')) {
+        for (const candidate of value.split(',')) checkReference(candidate.trim().split(/\s+/)[0], file);
+      } else {
+        checkReference(value, file);
+      }
+    }
+    for (const match of html.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi)) {
+      checkReference(match[2], file);
+    }
+  }
+
+  const cssFiles = walkFiles(publicRoot).filter((file) => file.toLowerCase().endsWith('.css'));
+  for (const file of cssFiles) {
+    const css = fs.readFileSync(file, 'utf8');
+    for (const match of css.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi)) checkReference(match[2], file);
+    for (const match of css.matchAll(/@import\s+(?:url\()?\s*(["'])(.*?)\1/gi)) checkReference(match[2], file);
+  }
+
+  assert.deepEqual(missing, [], `missing local static assets:\\n${missing.join('\\n')}`);
+});
+
+test('robots and generated sitemap retain the intended public SEO routes', () => {
+  const robots = fs.readFileSync(path.join(REPO_ROOT, 'app', 'robots.ts'), 'utf8');
+  const sitemap = fs.readFileSync(path.join(REPO_ROOT, 'app', 'sitemap.ts'), 'utf8');
+
+  assert.match(robots, /allow:\s*['"]\/['"]/);
+  assert.match(robots, /disallow:\s*\[['"]\/admin['"],\s*['"]\/api\//);
+  assert.match(robots, /sitemap:\s*`\$\{base\.replace\(\/\\\$\/,\s*['"]['"]\)\}\/sitemap\.xml`/);
+  assert.match(sitemap, /public['"],\s*['"]original['"]/);
+  assert.match(sitemap, /news\.html/);
+  assert.match(sitemap, /api\/public\/blogs/);
+  assert.match(sitemap, /encodeURIComponent\(blog\.slug\)/);
+  assert.match(sitemap, /https:\/\/www\.clearbot\.org/);
+});
