@@ -68,11 +68,12 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
     }
     if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
       if (String(process.env.ADMIN_PASSWORD).length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters.');
-      const existing = await findUserByEmail(process.env.ADMIN_EMAIL.toLowerCase());
+      const email = String(process.env.ADMIN_EMAIL).trim().toLowerCase();
+      const existing = await findUserByEmail(email);
       if (!existing) {
-        const user = { id: crypto.randomUUID(), email: process.env.ADMIN_EMAIL.toLowerCase(), name: process.env.ADMIN_NAME || 'Clearbot Super Admin', role: 'super_admin', active: true, passwordHash: await hashPassword(process.env.ADMIN_PASSWORD), createdAt: new Date().toISOString() };
-        await putRecord('users', user);
-        console.log(`Initial super admin created for ${user.email}`);
+        const user = { id: crypto.randomUUID(), email, name: process.env.ADMIN_NAME || 'Clearbot Super Admin', role: 'super_admin', active: true, passwordHash: await hashPassword(process.env.ADMIN_PASSWORD), createdAt: new Date().toISOString() };
+        const seeded = await createUserIfEmailUnique(user);
+        if (seeded.created) console.log(`Initial super admin created for ${user.email}`);
       }
     }
     console.log('Admin storage: PostgreSQL connected and schema ready.');
@@ -213,11 +214,9 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
     if (useDatabase) {
       const client = await pool.connect();
       try {
-        await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', ['users', email]);
-        const existing = await client.query(
-          "SELECT 1 FROM admin_records WHERE collection='users' AND lower(data->>'email')=$1 LIMIT 1",
-          [email]
+        await client.query(
+          "INSERT INTO admin_records(id, collection, data, updated_at) VALUES($1,'users',$2::jsonb,NOW())",
+          [normalizedUser.id, JSON.stringify(normalizedUser)]
         );
         if (existing.rowCount) {
           await client.query('ROLLBACK');
