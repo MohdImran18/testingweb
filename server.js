@@ -23,6 +23,7 @@ const { createBlogDomain } = require('./server/blog-domain');
 const { createCategoryRecord } = require('./server/category-domain');
 const { createSeoRecord } = require('./server/seo-domain');
 const { getAdminAccess } = require('./server/admin-access');
+const { isAllowedAdminMutation } = require('./server/admin-csrf');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -167,6 +168,10 @@ async function handleApi(req, res, url) {
   // Keep a stable domain label available for structured diagnostics during migration.
   req.apiRouteGroup = routeGroup;
   const method = req.method;
+
+  if (pathname.startsWith('/api/admin/') && !isAllowedAdminMutation({ method, pathname, headers: req.headers })) {
+    return json(res, 403, { error: 'Cross-origin admin request rejected.' });
+  }
 
   if (method === 'GET' && pathname === '/api/health') return json(res, 200, { status: 'ok', service: 'Clearbot website API', storage: useDatabase ? 'postgresql' : 'local-json', emailConfigured: Boolean(transporter) });
 
