@@ -208,3 +208,20 @@ Added an initial SQLite-compatible D1 schema and migration documentation:
 - [ ] Build a dry-run importer with row counts, JSON round-trip checks and admin hash preservation before any preview/production migration.
 
 No production/remote D1 database was created or changed. PostgreSQL, local JSON files and existing media remain untouched. This package is a schema foundation, not a completed data migration.
+
+
+### Cloudflare local D1 tooling and Workers readiness — 2026-12-21
+
+Added:
+- `wrangler.toml` with a local-only D1 migration binding and placeholder database ID.
+- [Cloudflare Workers readiness decision](./CLOUDFLARE-WORKERS-READINESS.md), documenting the current Node.js + Next.js + PostgreSQL runtime boundary and staged migration path.
+- [D1 schema tests](../tests/d1-schema.test.cjs) using Node's built-in SQLite API to execute the baseline SQL, verify all 12 tables/indexes, test JSON round-trip and case-insensitive admin email uniqueness.
+- Updated D1 README with local-only Wrangler commands and explicit no-deploy warning.
+
+- [x] Add local D1 Wrangler migration configuration; no Worker entrypoint or production database ID.
+- [x] Add automated in-memory SQLite schema and constraint tests.
+- [x] Document why the current custom Node API server cannot be switched to Workers by configuration alone.
+- [ ] Run Wrangler `--local` migrations after Wrangler CLI is available in the development environment.
+- [ ] Confirm latest CI passes with Node 26's `node:sqlite` support.
+- [ ] Build read-only PostgreSQL export and D1 dry-run import after exact source field mappings are finalized.
+- [ ] Do not create remote resources or deploy until explicit approval and preview compatibility validation.
