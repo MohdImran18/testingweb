@@ -31,10 +31,14 @@ function createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, g
       if (parts.length !== 2) return null;
       const [payload, signature] = parts;
       if (!/^[A-Za-z0-9_-]+$/.test(payload) || !/^[A-Za-z0-9_-]{43}$/.test(signature)) return null;
-      const expected = crypto.createHmac('sha256', sessionSecret).update(payload).digest();
+      const payloadBytes = Buffer.from(payload, 'base64url');
       const actual = Buffer.from(signature, 'base64url');
+      // Node's Base64URL decoder accepts some non-canonical trailing-bit variants.
+      // Require a unique textual encoding before verifying or parsing signed claims.
+      if (payloadBytes.toString('base64url') !== payload || actual.toString('base64url') !== signature) return null;
+      const expected = crypto.createHmac('sha256', sessionSecret).update(payload).digest();
       if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
-      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      const parsed = JSON.parse(payloadBytes.toString('utf8'));
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
       if (typeof parsed.sub !== 'string' || !parsed.sub || !Number.isSafeInteger(parsed.sv) || parsed.sv < 0 || !Number.isSafeInteger(parsed.exp)) return null;
       return parsed.exp > Date.now() ? { userId: parsed.sub, sessionVersion: parsed.sv } : null;
