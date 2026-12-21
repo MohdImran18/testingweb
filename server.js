@@ -74,7 +74,7 @@ const storage = createStorage({
   paths: { ENQUIRIES_FILE, STORE_FILE },
   clean, readJsonFile, hashPassword: password => auth.hashPassword(password),
 });
-const { initStorage, listRecords, getRecord, putRecord, createRecordIfUnique, updateRecordIfUnique, saveLeadRecord, deleteRecord, findUserByEmail } = storage;
+const { initStorage, listRecords, getRecord, putRecord, createRecordIfUnique, updateRecordIfUnique, createUserIfEmailUnique, saveLeadRecord, deleteRecord, findUserByEmail } = storage;
 const auth = createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, getRecord, putRecord });
 const { hashPassword, verifyPassword, signSession, verifySession, cookies, requireUser, logActivity, safeUser, setSessionCookie, clearSessionCookie } = auth;
 const { sendEnquiryEmail } = createEmailService({ transporter, NOTIFY_TO, htmlEscape });
@@ -625,8 +625,10 @@ async function handleApi(req, res, url) {
     if (pathname === '/api/admin/users' && method === 'POST') {
       if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const body=await readBody(req); const email=clean(body.email,254).toLowerCase(); const name=clean(body.name,140); const password=String(body.password||''); const role=['super_admin','sales','marketing'].includes(body.role)?body.role:'sales';
       if(!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<12) return json(res,400,{error:'Enter a name, valid email and password of at least 12 characters.'});
-      if(await findUserByEmail(email)) return json(res,409,{error:'A user with this email already exists.'});
-      const newUser={id:crypto.randomUUID(),email,name,role,active:true,sessionVersion:0,passwordHash:await hashPassword(password),createdAt:new Date().toISOString()}; await putRecord('users',newUser); await logActivity(user,'created','user',newUser.id,{email,role}); return json(res,201,{user:safeUser(newUser)});
+      const newUser={id:crypto.randomUUID(),email,name,role,active:true,sessionVersion:0,passwordHash:await hashPassword(password),createdAt:new Date().toISOString()};
+      const created=await createUserIfEmailUnique(newUser);
+      if(!created.created) return json(res,409,{error:'A user with this email already exists.'});
+      await logActivity(user,'created','user',newUser.id,{email,role}); return json(res,201,{user:safeUser(newUser)});
     }
     const userMatch=pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
     if(userMatch && method==='PATCH') {
