@@ -578,3 +578,16 @@ Audit note: the canonical-encoding test existed while the checked-in authenticat
 - [ ] Execute Node tests, server syntax checks, TypeScript, production build and latest-head CI; resolve any failures before merge.
 
 Test scope note: the HTTP harness exercises the same extracted request guard and authorization policy used by the production dispatcher, with representative lead/settings route gates. It does not launch the full production server or connect to a production database. No production data, credentials, deployment or merge were changed.
+
+
+### Public API response data-minimization audit — Package #42
+
+- [x] Audited public project, blog-list and blog-detail response shapes.
+- [x] Replaced project blacklist projection (which removed only `internalNotes`) with an explicit public-field allowlist.
+- [x] Replaced blog-list content omission with an explicit allowlist and a nested allowlist for public SEO metadata.
+- [x] Replaced blog-detail object spread with a public-field allowlist; article HTML continues through the existing sanitizer.
+- [x] Added regression tests proving private/unrecognized properties such as password hashes, internal notes, session metadata and arbitrary SEO keys are not serialized in public responses.
+- [x] Added syntax checks for the response projection helper and tests.
+- [ ] Run Node tests, server syntax checks, TypeScript, Next.js build and latest-head CI before treating the package as verified.
+
+Audit finding: public project responses previously removed only `internalNotes`, while blog detail responses spread the entire stored record. This made future or legacy internal fields eligible for accidental public disclosure. Public responses now use explicit allowlists. Admin content endpoints retain their existing role-gated records. No production data, credentials, deployment or merge was changed.
