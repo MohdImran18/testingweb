@@ -298,3 +298,14 @@ Added an isolated Worker-runtime service module and tests:
 - [ ] Wire adapters only after a Worker entrypoint and preview environment exist.
 
 No production login, email provider, rate-limit store, PostgreSQL database, Cloudflare resource or deployment was changed.
+
+
+### API route-domain regression coverage — 2026-12-21
+
+- [x] Add automated coverage for the API route-domain inventory and current domain matchers.
+- [x] Assert specific route groups take precedence over generic public/admin fallback groups.
+- [x] Correct `/api/public/seo` classification by evaluating the SEO matcher before generic `/api/public/*` routes.
+- [x] Cover auth, enquiries, uploads, site images, client partners, leads, projects, blogs/categories, SEO, users and admin-system fallback.
+- [x] Verify non-API and unmatched paths are handled explicitly.
+
+This changes only internal route classification metadata; it does not change API paths, HTTP handlers, response payloads, permissions or storage. Full CI is required before this work is complete.
