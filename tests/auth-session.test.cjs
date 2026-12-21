@@ -102,3 +102,33 @@ test('requireUser rejects inactive users and enforces current roles', async () =
   assert.equal(await auth.requireUser(req, {}, ['super_admin']), null);
   assert.equal(responses.at(-1).status, 403);
 });
+
+
+test('session verifier rejects non-canonical Base64URL payload and signature encodings', () => {
+  const { auth } = makeAuth();
+  const token = auth.signSession('admin-123');
+  const [payload, signature] = token.split('.');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const aliasLastChar = value => {
+    const last = value.at(-1);
+    const index = alphabet.indexOf(last);
+    const unusedBits = value.length % 4 === 2 ? 4 : value.length % 4 === 3 ? 2 : 0;
+    if (!unusedBits) return null;
+    const alias = alphabet[index + 1];
+    return alias ? value.slice(0, -1) + alias : null;
+  };
+  const payloadAlias = aliasLastChar(payload);
+  const signatureAlias = aliasLastChar(signature);
+  if (payloadAlias) assert.equal(auth.verifySession(payloadAlias + '.' + signature), null);
+  if (signatureAlias) assert.equal(auth.verifySession(payload + '.' + signatureAlias), null);
+});
+
+test('password verifier rejects malformed and non-canonical scrypt hash fields', async () => {
+  const { auth } = makeAuth();
+  const valid = await auth.hashPassword('correct horse battery staple');
+  assert.equal(await auth.verifyPassword('correct horse battery staple', valid), true);
+  assert.equal(await auth.verifyPassword('correct horse battery staple', valid + '$extra'), false);
+  assert.equal(await auth.verifyPassword('correct horse battery staple', 'scrypt$not-hex$' + 'a'.repeat(128)), false);
+  assert.equal(await auth.verifyPassword('correct horse battery staple', 'scrypt$' + 'a'.repeat(32) + '$' + 'g'.repeat(128)), false);
+  assert.equal(await auth.verifyPassword('wrong password', valid), false);
+});
