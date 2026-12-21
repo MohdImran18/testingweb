@@ -623,7 +623,8 @@ async function handleApi(req, res, url) {
       if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const users=await listRecords('users'); return json(res,200,{users:users.map(safeUser)});
     }
     if (pathname === '/api/admin/users' && method === 'POST') {
-      if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const body=await readBody(req); const email=clean(body.email,254).toLowerCase(); const name=clean(body.name,140); const password=String(body.password||''); const role=['super_admin','sales','marketing'].includes(body.role)?body.role:'sales';
+      if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const body=await readBody(req); const email=clean(body.email,254).toLowerCase(); const name=clean(body.name,140); const password=String(body.password||''); const role=body.role===undefined?'sales':body.role;
+      if(!['super_admin','sales','marketing'].includes(role)) return json(res,400,{error:'Choose a valid user role.'});
       if(!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<12) return json(res,400,{error:'Enter a name, valid email and password of at least 12 characters.'});
       const newUser={id:crypto.randomUUID(),email,name,role,active:true,sessionVersion:0,passwordHash:await hashPassword(password),createdAt:new Date().toISOString()};
       const created=await createUserIfEmailUnique(newUser);
@@ -702,11 +703,10 @@ const server = http.createServer(async (req, res) => {
 const storageReady = initStorage().then(async () => {
   if (!useDatabase && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
     if (String(process.env.ADMIN_PASSWORD).length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters.');
-    const existing = await findUserByEmail(process.env.ADMIN_EMAIL.toLowerCase());
-    if (!existing) {
-      const user={id:crypto.randomUUID(),email:process.env.ADMIN_EMAIL.toLowerCase(),name:process.env.ADMIN_NAME||'Clearbot Super Admin',role:'super_admin',active:true,sessionVersion:0,passwordHash:await hashPassword(process.env.ADMIN_PASSWORD),createdAt:new Date().toISOString()};
-      await putRecord('users',user); console.log(`Initial local super admin created for ${user.email}`);
-    }
+    const user={id:crypto.randomUUID(),email:process.env.ADMIN_EMAIL.toLowerCase(),name:process.env.ADMIN_NAME||'Clearbot Super Admin',role:'super_admin',active:true,sessionVersion:0,passwordHash:await hashPassword(process.env.ADMIN_PASSWORD),createdAt:new Date().toISOString()};
+    const seeded = await createUserIfEmailUnique(user);
+    if (seeded.created) console.log(`Initial local super admin created for ${user.email}`);
+    else console.log('Initial local super admin already exists; existing account preserved.');
   }
 }).catch(error => { console.error('Storage initialization failed:',error); throw error; });
 
