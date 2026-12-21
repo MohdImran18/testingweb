@@ -25,6 +25,18 @@ Reference plan: the 2026-12-17 Clearbot website modernization issue snapshot (#8
 | Stale sitemap candidate | Root `sitemap.xml` exists while the app also has a sitemap route | Verify generated sitemap output before removing the root file |
 | Fragmented docs | `README.txt`, `README-LOCAL.md`, `README-ADMIN.md`, `SECURITY-AND-OPERATIONS.md`, historical notes | Consolidate after target architecture and deployment choices are confirmed |
 
+### Content-level reconciliation — 2026-12-21
+
+The 36 root/public HTML pairs have now been inspected for titles, H1s, metadata, image/form counts, internal links, extracted text length and representative section structure. Findings are recorded in [HTML-CONTENT-RECONCILIATION.md](./HTML-CONTENT-RECONCILIATION.md).
+
+Key decision: **do not wholesale overwrite or delete either set.** Root files and `public/original/` represent different page generations. In particular, public project pages contain project-video and enquiry-form sections absent from root copies; the public homepage has intro-video/media-features sections absent from the root copy, while root pages contain some richer product/service copy and a different navigation system. The root files are a content reference for selective, editorially approved migration.
+
+- [x] Pair and inspect all 36 HTML files.
+- [x] Identify functional differences that must be preserved (especially project enquiry forms).
+- [ ] Approve page-by-page content ports and metadata corrections.
+- [ ] Establish URL, SEO, visual and form regression checks before cleanup.
+- [ ] Remove root HTML only after reference scans and migration sign-off.
+
 ### Live repository verification — 2026-12-21
 
 A second audit was run against the current working branch, not just the uploaded ZIP. The detailed findings are in [HTML-RECONCILIATION-AUDIT.md](./HTML-RECONCILIATION-AUDIT.md).
