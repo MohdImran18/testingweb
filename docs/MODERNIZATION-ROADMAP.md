@@ -320,3 +320,13 @@ This changes only internal route classification metadata; it does not change API
 - [x] Include the new module in `check:server` syntax validation.
 
 The HTTP route, authentication, authorization, data stores and response field names remain in `server.js` unchanged. This is a small service-boundary extraction, not a complete admin API migration. Full CI is required before considering it complete.
+
+
+### Admin leads list filtering extraction — 2026-12-21
+
+- [x] Extract the existing GET /api/admin/leads status and free-text filtering into server/admin-leads.js.
+- [x] Preserve exact status matching, the special all status, and case-insensitive search across name, email, company, country and phone.
+- [x] Keep authentication, role authorization, query sanitization, storage access and the HTTP response contract in server.js.
+- [x] Add unit tests for status/search combinations and empty field values; include the module in server syntax checks.
+
+This is a pure filtering extraction only. POST/PATCH workflows, email notification, activity logging, storage and permissions are unchanged. Full CI is required before considering this package complete.
