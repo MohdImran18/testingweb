@@ -69,3 +69,25 @@ The verifier:
 - prints only aggregate counts and pass/fail fields.
 
 It does not connect to PostgreSQL, D1, Wrangler or Cloudflare. The SQL export remains on disk and must be handled as sensitive data. This test validates SQLite SQL compatibility and staging integrity, but is not a substitute for applying the migrations to a real local Wrangler D1 instance or testing the production login service.
+
+
+## Typed projections and lossless compatibility rows
+
+The staging generator now writes **every** source record to `legacy_records` and additionally writes a typed projection when its source collection and required identifying fields are recognized:
+
+| Source collection | Typed target | Required source key for projection |
+|---|---|---|
+| `users` | `admin_users` | email, name, role, passwordHash |
+| `leads` | `leads` | Stable source ID |
+| `blogs` | `blogs` | slug |
+| `projects` | `projects` | slug |
+| `categories` | `categories` | slug |
+| `seo` | `seo_pages` | pagePath |
+| `siteImages` | `site_images` | slotKey |
+| `activity` | `admin_activity` | Stable source ID |
+
+The original complete JSON object remains in `legacy_records` and in each typed row's `data_json`. The typed columns are query projections, not a replacement for the source payload. Existing IDs are retained. The admin password hash is copied unchanged to `admin_users.password_hash` and the JSON envelope.
+
+SEO and site-image records are projected only when the exact `pagePath` / `slotKey` key exists; otherwise the record remains safely in `legacy_records`. The storage adapter confirms the collection name `siteImages`, but does not by itself prove the slot field name. Client-partner records are not imported into `client_partners`: the current storage adapter does not establish a partner collection name or field mapping. Any such records remain in `legacy_records` until separately confirmed.
+
+The end-to-end synthetic fixture also verifies the imported scrypt hash through the existing `server/auth.js` `verifyPassword` implementation. This confirms hash-format compatibility for the fixture only; it does not test a real account or production login.
