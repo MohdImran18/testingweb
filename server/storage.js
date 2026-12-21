@@ -206,6 +206,47 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
     });
   }
 
+  async function createUserIfEmailUnique(user) {
+    const email = String(user?.email || '').trim().toLowerCase();
+    if (!user?.id || !email) throw new TypeError('User creation requires an ID and email address.');
+    const normalizedUser = { ...user, email };
+    if (useDatabase) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', ['users', email]);
+        const existing = await client.query(
+          "SELECT 1 FROM admin_records WHERE collection='users' AND lower(data->>'email')=$1 LIMIT 1",
+          [email]
+        );
+        if (existing.rowCount) {
+          await client.query('ROLLBACK');
+          return { created: false, user: null };
+        }
+        await client.query(
+          'INSERT INTO admin_records(id, collection, data, updated_at) VALUES($1,\'users\',$2::jsonb,NOW())',
+          [normalizedUser.id, JSON.stringify(normalizedUser)]
+        );
+        await client.query('COMMIT');
+        return { created: true, user: normalizedUser };
+      } catch (error) {
+        try { await client.query('ROLLBACK'); } catch { /* preserve original error */ }
+        if (error.code === '23505') return { created: false, user: null };
+        throw error;
+      } finally { client.release(); }
+    }
+    return withCollectionLock('users', async () => {
+      const store = readFallbackStore();
+      store.users = Array.isArray(store.users) ? store.users : [];
+      if (store.users.some(item => String(item?.email || '').trim().toLowerCase() === email)) {
+        return { created: false, user: null };
+      }
+      store.users.unshift(normalizedUser);
+      writeFallbackStore(store);
+      return { created: true, user: normalizedUser };
+    });
+  }
+
   async function saveLeadRecord(lead) {
     await putRecord('leads', lead);
     // Keep the original enquiries.json export in sync during local development.
@@ -231,7 +272,7 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
   }
   return {
     readFallbackStore, writeFallbackStore, initStorage, listRecords, getRecord,
-    putRecord, createRecordIfUnique, updateRecordIfUnique, saveLeadRecord, deleteRecord, findUserByEmail,
+    putRecord, createRecordIfUnique, updateRecordIfUnique, createUserIfEmailUnique, saveLeadRecord, deleteRecord, findUserByEmail,
   };
 }
 
