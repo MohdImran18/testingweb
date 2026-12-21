@@ -162,3 +162,39 @@ test('PostgreSQL user creation locks normalized email and inserts into users col
   ]);
   assert.equal(calls[1].params[1], 'admin@example.com');
 });
+
+
+test('JSON user updates prevent disabling or demoting the last active Super Admin', async () => {
+  const { storage, read } = jsonStoreHarness({ users: [
+    { id: 'root', email: 'root@example.com', role: 'super_admin', active: true, sessionVersion: 4 }
+  ] });
+  const disabled = await storage.updateUserSafely('root', { active: false });
+  assert.equal(disabled.reason, 'last_super_admin');
+  const demoted = await storage.updateUserSafely('root', { role: 'sales' });
+  assert.equal(demoted.reason, 'last_super_admin');
+  assert.equal(read().users[0].active, true);
+  assert.equal(read().users[0].role, 'super_admin');
+});
+
+test('JSON user updates serialize concurrent changes and preserve one active Super Admin', async () => {
+  const { storage, read } = jsonStoreHarness({ users: [
+    { id: 'root-a', role: 'super_admin', active: true, sessionVersion: 0 },
+    { id: 'root-b', role: 'super_admin', active: true, sessionVersion: 0 }
+  ] });
+  const results = await Promise.all([
+    storage.updateUserSafely('root-a', { active: false }),
+    storage.updateUserSafely('root-b', { role: 'sales' })
+  ]);
+  assert.equal(results.filter(result => result.updated).length, 1);
+  assert.equal(read().users.filter(user => user.active && user.role === 'super_admin').length, 1);
+});
+
+test('JSON user security updates increment session version while profile edits do not', async () => {
+  const { storage, read } = jsonStoreHarness({ users: [
+    { id: 'user-a', role: 'sales', active: true, name: 'Old', sessionVersion: 3 }
+  ] });
+  await storage.updateUserSafely('user-a', { name: 'New' });
+  assert.equal(read().users[0].sessionVersion, 3);
+  await storage.updateUserSafely('user-a', { role: 'marketing' });
+  assert.equal(read().users[0].sessionVersion, 4);
+});
