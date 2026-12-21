@@ -58,10 +58,10 @@ Do not run commands with `--remote` until a separate production migration approv
 | `admin_records`, `blogs` | `blogs` | Preserve slug, publication state, content, SEO and all editor fields. |
 | `admin_records`, `projects` | `projects` | Preserve slug, content, project media and all editor fields. |
 | `admin_records`, `categories` | `categories` | Preserve current category shape in JSON. |
-| `admin_records`, `seo` | `seo_pages` | Normalize the route/path key only after confirming the actual source field. |
+| `admin_records`, `seo` | `seo_pages` | Project only when the source record contains the exact `pagePath` key; otherwise retain in `legacy_records`. |
 | `admin_records`, `activity` | `admin_activity` | Preserve event IDs and event metadata; no cascading user FK. |
-| `admin_records`, `siteImages` | `site_images` | Preserve named slot identifiers and existing URL values. |
-| `admin_records`, partner collection | `client_partners` | Confirm exact collection name and shape before import. |
+| `admin_records`, `siteImages` | `site_images` | Project only when the source record contains the exact `slotKey` key; otherwise retain in `legacy_records`. |
+| `admin_records`, partner collection | `client_partners` | Not projected: current storage adapter does not confirm a partner collection name or field mapping. Preserve in `legacy_records` until verified. |
 | `admin_media` | `media_assets` + R2 object | Stream bytes to R2; store object key and retain media ID. Never place binary data in D1. |
 | `request_rate_limits` | `request_rate_limits` | Preserve counters only if the cutover strategy requires them; otherwise start clean after coordinated cutover. |
 | Any unmapped collection | `legacy_records` | Temporary lossless compatibility path. |
@@ -85,3 +85,10 @@ Do not run commands with `--remote` until a separate production migration approv
 - No migration of live data performed.
 - No Workers runtime or API/storage adapter changes.
 - Drizzle is not installed yet; decide whether to add Drizzle in package #14 alongside Wrangler or keep migrations as SQL-first. Avoid duplicate schema sources.
+
+
+## Typed projection implementation status — 2026-12-21
+
+The staging SQL generator now preserves every source row in `legacy_records` and additionally projects recognized records into `admin_users`, `leads`, `blogs`, `projects`, `categories`, `seo_pages`, `site_images` and `admin_activity`. Each typed row retains its complete source JSON in `data_json`. Missing SEO/site-image key fields do not cause guessed mappings; those records remain in the compatibility table.
+
+Synthetic end-to-end tests execute the generated SQL in SQLite, check counts in all eight typed tables, and verify a fixture scrypt hash with the existing `server/auth.js` password verifier. This is not an application D1 repository or a real user login test. The client-partner source collection remains unconfirmed and is intentionally not projected.
