@@ -475,3 +475,18 @@ Existing signed tokens without the new session-version claim are rejected after 
 - [x] Preserve UUIDs and existing legacy partner IDs.
 - [x] Add focused regression tests and include the helper in syntax checks.
 
+
+
+### Atomic duplicate-slug creation — Package #34
+
+- [x] Add a storage-level create-if-unique operation for slug-bearing content records.
+- [x] Use PostgreSQL transaction-scoped advisory locks so concurrent API instances serialize the same collection/slug check and insert.
+- [x] Serialize JSON fallback creates per collection to avoid same-process check-then-write races.
+- [x] Route project, blog and category creation through the atomic storage operation and return a controlled 409 conflict.
+- [x] Add tests for concurrent JSON creates, existing-slug conflicts and the PostgreSQL transaction/lock sequence.
+- [ ] Run the complete CI workflow against the latest branch head.
+- [ ] Review slug-update concurrency separately; this package hardens creation paths only.
+
+Website enquiry submissions already have IP and email/IP rate limits. They do not yet have a stable client idempotency key. Automatic duplicate matching by email/phone was intentionally not added because it could suppress legitimate repeat enquiries. Add durable request idempotency after the frontend contract and retention policy are agreed.
+
+This package changes application code and tests only. It does not execute production migrations, access production data, deploy, or merge the pull request.
