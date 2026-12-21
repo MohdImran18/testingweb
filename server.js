@@ -74,7 +74,7 @@ const storage = createStorage({
   paths: { ENQUIRIES_FILE, STORE_FILE },
   clean, readJsonFile, hashPassword: password => auth.hashPassword(password),
 });
-const { initStorage, listRecords, getRecord, putRecord, saveLeadRecord, deleteRecord, findUserByEmail } = storage;
+const { initStorage, listRecords, getRecord, putRecord, createRecordIfUnique, saveLeadRecord, deleteRecord, findUserByEmail } = storage;
 const auth = createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, getRecord, putRecord });
 const { hashPassword, verifyPassword, signSession, verifySession, cookies, requireUser, logActivity, safeUser, setSessionCookie, clearSessionCookie } = auth;
 const { sendEnquiryEmail } = createEmailService({ transporter, NOTIFY_TO, htmlEscape });
@@ -541,7 +541,7 @@ async function handleApi(req, res, url) {
       if ((await listRecords('projects')).some(p => p.slug === slug)) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
       const status = body.status === 'published' ? 'published' : 'draft';
       const project = createProjectRecord({ body, title, slug, status, createdBy: user.email });
-      await putRecord('projects', project);
+      const projectCreate = await createRecordIfUnique('projects', project);\n      if (!projectCreate.created) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
       await logActivity(user, 'created', 'project', project.id, { title, status });
       return json(res, 201, { project });
     }
@@ -578,7 +578,7 @@ async function handleApi(req, res, url) {
       if ((await listRecords('blogs')).some(b => b.slug === slug)) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
       const status = ['draft','published','scheduled'].includes(body.status) ? body.status : 'draft';
       const blog = createBlogRecord({ body, title, slug, status, defaultAuthor: user.name });
-      await putRecord('blogs', blog); await logActivity(user, 'created', 'blog', blog.id, { title }); return json(res, 201, { blog });
+      const blogCreate = await createRecordIfUnique('blogs', blog);\n      if (!blogCreate.created) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });\n      await logActivity(user, 'created', 'blog', blog.id, { title }); return json(res, 201, { blog });
     }
     const blogMatch = pathname.match(/^\/api\/admin\/blogs\/([^/]+)$/);
     if (blogMatch && ['PATCH','DELETE'].includes(method)) {
@@ -595,7 +595,7 @@ async function handleApi(req, res, url) {
       if (!canContent) return json(res,403,{error:'Content management permission required.'}); return json(res,200,{categories:await listRecords('categories')});
     }
     if (pathname === '/api/admin/categories' && method === 'POST') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name || !isValidContentSlug(slug)) return json(res,400,{error:'Enter a category name and a valid URL slug.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); await putRecord('categories',category); await logActivity(user,'created','category',category.id); return json(res,201,{category});
+      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name || !isValidContentSlug(slug)) return json(res,400,{error:'Enter a category name and a valid URL slug.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); const categoryCreate=await createRecordIfUnique('categories',category); if(!categoryCreate.created) return json(res,409,{error:'Category already exists.'}); await logActivity(user,'created','category',category.id); return json(res,201,{category});
     }
     if (pathname === '/api/admin/seo' && method === 'GET') {
       if (!canContent) return json(res,403,{error:'SEO management permission required.'}); return json(res,200,{pages:await listRecords('seo')});
