@@ -88,6 +88,16 @@ A second audit was run against the current working branch, not just the uploaded
 - [ ] **#31 — CI/CD:** add Cloudflare preview deployments, production approval gate, migrations/secrets handling, required checks and observability.
 - [ ] **#32 — Production cutover:** attach domains, execute verified migration, smoke-test forms/admin/media, monitor for seven days, archive final backup, then decommission Render.
 
+### Regression baseline audit — 2026-12-21
+
+The current CI workflow and test inventory have been reviewed. Details are in [REGRESSION-BASELINE-AUDIT.md](./REGRESSION-BASELINE-AUDIT.md).
+
+- [x] Confirm CI runs install, server syntax, TypeScript, Node tests, production dependency audit and Next.js build.
+- [x] Inventory the four existing Node test files.
+- [x] Confirm no Playwright, URL crawler or visual-regression suite is currently declared.
+- [ ] Obtain a green CI run and capture the baseline.
+- [ ] Add route smoke tests, enquiry-form E2E coverage, SEO assertions, broken-link/asset checks and desktop/mobile visual tests.
+
 ## Recommended execution order
 
 1. #9 audit/reconciliation (in progress), then #12 regression baseline and #10 standards.
