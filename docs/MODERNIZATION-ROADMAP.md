@@ -517,3 +517,16 @@ Scope note: slug uniqueness is protected for API create/update paths. Existing P
 - [ ] Run the complete test suite, syntax checks, TypeScript and Next.js production build; obtain green CI on latest PR head.
 
 Application code and tests only. No production data changes, database migrations, deployment or PR merge were performed. JSON fallback locking remains process-local; production PostgreSQL uses transaction locks and the existing unique email index.
+
+
+### Admin user update safety — Package #37
+
+- [x] Serialize admin-user mutations through a shared users security lock.
+- [x] Make PostgreSQL user creation and updates transactional; check case-insensitive email uniqueness before insert.
+- [x] Prevent disabling or demoting the last active Super Admin.
+- [x] Increment sessionVersion for password, role and active-state changes so existing sessions are revoked.
+- [x] Keep profile-only edits from revoking sessions.
+- [x] Add JSON fallback regression tests for last-admin protection, concurrent mutations and session-version behavior.
+- [ ] Run the complete test suite, syntax checks, TypeScript and Next.js production build; obtain green CI on the latest PR head.
+
+The PostgreSQL path uses a transaction-scoped advisory lock plus row locks. JSON fallback serialization is process-local and assumes a single Node API process. No production data, migration, deployment or merge was performed.
