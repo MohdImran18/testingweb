@@ -563,7 +563,12 @@ async function handleApi(req, res, url) {
         if (!isValidContentSlug(updated.slug)) return json(res, 400, { error: 'Enter a valid project URL slug.' });
         if ((await listRecords('projects')).some(p => p.id !== id && p.slug === updated.slug)) return json(res, 409, { error: 'This project URL already exists.' });
       }
-      await putRecord('projects', updated);
+      if (body.slug !== undefined) {
+        const saved = await updateRecordIfUnique('projects', updated);
+        if (!saved.updated) return json(res, 409, { error: 'This project URL already exists.' });
+      } else {
+        await putRecord('projects', updated);
+      }
       await logActivity(user, 'updated', 'project', id, { title: updated.title, status: updated.status });
       return json(res, 200, { project: updated });
     }
@@ -589,7 +594,13 @@ async function handleApi(req, res, url) {
       if (body.slug !== undefined && (!isValidContentSlug(updated.slug) || (await listRecords('blogs')).some(b => b.id !== id && b.slug === updated.slug))) {
         return json(res, 409, { error: 'This blog URL already exists or is invalid.' });
       }
-      await putRecord('blogs', updated); await logActivity(user, 'updated', 'blog', id, { status: updated.status }); return json(res,200,{blog:updated});
+      if (body.slug !== undefined) {
+        const saved = await updateRecordIfUnique('blogs', updated);
+        if (!saved.updated) return json(res, 409, { error: 'This blog URL already exists or is invalid.' });
+      } else {
+        await putRecord('blogs', updated);
+      }
+      await logActivity(user, 'updated', 'blog', id, { status: updated.status }); return json(res,200,{blog:updated});
     }
     if (pathname === '/api/admin/categories' && method === 'GET') {
       if (!canContent) return json(res,403,{error:'Content management permission required.'}); return json(res,200,{categories:await listRecords('categories')});
