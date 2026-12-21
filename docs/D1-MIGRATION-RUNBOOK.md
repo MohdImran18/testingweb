@@ -51,3 +51,21 @@ Warnings are reported for mismatched JSON IDs, unmapped collections and media re
 - It does not switch the application to D1. Typed-table mapping and a D1 storage adapter remain separate work packages.
 
 Apply the SQL only to a disposable local D1 database after the schema migration has been applied and the report has no blockers. Review row counts and login compatibility before any preview import. Production migration requires a separately reviewed runbook and explicit approval.
+
+
+## Verify a generated export locally (no Cloudflare connection)
+
+After generating the SQL file, execute it against the checked-in baseline schema in an isolated in-memory SQLite database:
+
+```bash
+node scripts/verify-d1-migration.cjs /secure/path/clearbot-d1-stage.sql
+```
+
+The verifier:
+- creates a temporary in-memory SQLite database;
+- applies the repository's baseline D1 schema;
+- executes the generated staging SQL;
+- checks staged record/media counts, JSON validity, admin payload IDs, scrypt hash compatibility and duplicate admin emails;
+- prints only aggregate counts and pass/fail fields.
+
+It does not connect to PostgreSQL, D1, Wrangler or Cloudflare. The SQL export remains on disk and must be handled as sensitive data. This test validates SQLite SQL compatibility and staging integrity, but is not a substitute for applying the migrations to a real local Wrangler D1 instance or testing the production login service.
