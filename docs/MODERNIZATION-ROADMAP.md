@@ -244,3 +244,21 @@ Added:
 - [ ] Finalize typed table mappings and R2 media transfer before application cutover.
 
 No source PostgreSQL rows, local source files, D1 databases, Cloudflare resources or production settings were modified. No actual production data export was performed in this work package.
+
+
+### Local SQLite execution and D1 staging integrity verification — 2026-12-21
+
+Added:
+- `scripts/verify-d1-migration.cjs`: applies the checked-in D1 baseline and a generated staging SQL export to an isolated in-memory SQLite database, then reports staged record/media counts, JSON validity, admin payload ID/hash compatibility and duplicate admin emails.
+- Extended `tests/d1-migration-plan.test.cjs` with an end-to-end generated SQL execution and verification test using temporary dummy records.
+- Updated `docs/D1-MIGRATION-RUNBOOK.md` with the local verification command and limitations.
+
+- [x] Execute generated migration SQL against the baseline schema in in-memory SQLite.
+- [x] Verify all staged JSON payloads parse and admin payload IDs match their source keys.
+- [x] Verify admin records retain compatible `scrypt$` hashes and no duplicate admin emails are present.
+- [x] Verify staging row and media metadata counts.
+- [ ] Run Wrangler's actual `--local` D1 migration and import after Wrangler CLI is available in the development environment.
+- [ ] Run the verifier against an authorized, sanitized PostgreSQL export (not production by default).
+- [ ] Validate login compatibility through the actual application authentication service before preview cutover.
+
+This package tests generated SQL with Node's built-in SQLite engine. It does not create a Wrangler D1 database, connect to production PostgreSQL, or prove production login behavior. No production data was used.
