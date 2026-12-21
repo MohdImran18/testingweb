@@ -111,3 +111,54 @@ test('PostgreSQL slug update locks the target slug and excludes the current reco
     'RELEASE'
   ]);
 });
+
+test('JSON storage atomically rejects concurrent admin users with case-insensitive duplicate emails', async () => {
+  const { storage, read } = jsonStoreHarness();
+  const users = [
+    { id: 'user-a', email: 'Admin@Example.com', name: 'Admin A' },
+    { id: 'user-b', email: 'admin@example.com', name: 'Admin B' }
+  ];
+  const results = await Promise.all(users.map(user => storage.createUserIfEmailUnique(user)));
+  assert.equal(results.filter(result => result.created).length, 1);
+  assert.equal(results.filter(result => !result.created).length, 1);
+  assert.equal(read().users.length, 1);
+  assert.equal(read().users[0].email, 'admin@example.com');
+});
+
+test('JSON storage allows distinct admin email addresses and normalizes whitespace/case', async () => {
+  const { storage, read } = jsonStoreHarness();
+  const first = await storage.createUserIfEmailUnique({ id: 'one', email: '  Sales@Example.com ' });
+  const second = await storage.createUserIfEmailUnique({ id: 'two', email: 'marketing@example.com' });
+  assert.equal(first.created, true);
+  assert.equal(second.created, true);
+  assert.deepEqual(read().users.map(user => user.email).sort(), ['marketing@example.com', 'sales@example.com']);
+});
+
+test('PostgreSQL user creation locks normalized email and inserts into users collection', async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (sql.startsWith('SELECT 1 FROM admin_records')) return { rowCount: 0, rows: [] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() { calls.push({ sql: 'RELEASE' }); }
+  };
+  const storage = createStorage({
+    fs: {}, crypto: {}, pool: { connect: async () => client }, useDatabase: true,
+    paths: { ENQUIRIES_FILE: '/unused/enquiries.json', STORE_FILE: '/unused/admin-store.json' },
+    clean: value => String(value ?? '').trim(), readJsonFile: () => [], hashPassword: async () => 'hash'
+  });
+  const result = await storage.createUserIfEmailUnique({ id: 'one', email: ' Admin@Example.com ' });
+  assert.equal(result.created, true);
+  assert.equal(result.user.email, 'admin@example.com');
+  assert.deepEqual(calls.map(call => call.sql), [
+    'BEGIN',
+    'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+    "SELECT 1 FROM admin_records WHERE collection='users' AND lower(data->>'email')=$1 LIMIT 1",
+    "INSERT INTO admin_records(id, collection, data, updated_at) VALUES($1,'users',$2::jsonb,NOW())",
+    'COMMIT',
+    'RELEASE'
+  ]);
+  assert.equal(calls[1].params[1], 'admin@example.com');
+});
