@@ -30,9 +30,7 @@ const { getAdminAccess } = require('./server/admin-access');
 const { projectPublicRecord, blogPublicRecord } = require('./server/public-content');
 const { isAllowedAdminMutation } = require('./server/admin-csrf');
 const {
-  isValidContentSlug, isValidSeoPath, validateLoginPayload,
-  validateLeadPayload, validateLeadUpdatePayload, validateProjectPayload,
-  validateBlogPayload, validateCategoryPayload, validateSeoPayload,
+  validateLoginPayload, validateLeadPayload, validateLeadUpdatePayload,
   validateUserCreatePayload, validateUserUpdatePayload, validatePartnerPayload,
   validateUploadPayload
 } = require('./lib/content-input-policy.cjs');

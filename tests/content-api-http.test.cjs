@@ -233,6 +233,7 @@ test('content API enforces authentication and the marketing/sales content-role b
       body: { id: '', title: 'Forbidden project', slug: 'forbidden-project', status: 'draft' }
     });
     assert.equal(salesWrite.status, 403);
+    assert.equal(harness.storageCalls.length, 0, 'denied reads/writes must not mutate content storage');
 
     const disabled = await request('/api/admin/projects', { userId: 'disabled-1' });
     assert.equal(disabled.status, 401);
@@ -281,6 +282,10 @@ test('project HTTP lifecycle creates, reads, updates and deletes content without
     });
     assert.equal(removed.status, 200);
     assert.equal(harness.get('projects', project.id), undefined);
+
+    const audit = [...harness.records('activity').values()];
+    assert.deepEqual(audit.map(item => item.action), ['created', 'updated', 'deleted']);
+    assert.equal(audit.every(item => item.userId === 'marketing-1'), true);
   });
 });
 
