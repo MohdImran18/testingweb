@@ -433,3 +433,14 @@ The existing 42 MB request-body ceiling and content-management permission check 
 - [x] Add focused request-body reader tests and syntax validation.
 
 The existing login throttle is retained rather than duplicated. The in-memory limiter is process-local when PostgreSQL is not configured; multi-instance deployments should use shared persistent rate-limit storage. No production configuration or database was changed.
+
+
+### Admin session revocation and authorization tests — Package #30
+
+- [x] Add a session-version claim to signed admin tokens and validate it against the current user record on every authenticated request.
+- [x] Invalidate existing sessions after password changes or account active/inactive transitions.
+- [x] Preserve live role checks so role changes take effect on the next request.
+- [x] Initialize newly created and bootstrap admin accounts with session version `0`.
+- [x] Add tests for session-version claims, invalidated sessions, inactive users and role enforcement.
+
+Existing signed tokens without the new session-version claim are rejected after this change, requiring admins to sign in again. No production users or records were changed.
