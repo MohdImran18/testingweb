@@ -24,10 +24,12 @@ test('dashboard summary preserves totals, status counts and UTC today count', ()
   });
 });
 
-test('dashboard summary hides recent lead records for users without lead access', () => {
-  const result = buildDashboardSummary({ leads: [{ id: 'private' }], blogs: [], canLeads: false, now: fixedNow });
+test('dashboard summary hides all lead metrics for users without lead access', () => {
+  const result = buildDashboardSummary({ leads: [{ id: 'private', status: 'new', createdAt: '2026-12-21T10:00:00.000Z' }], blogs: [], canLeads: false, canContent: true, now: fixedNow });
   assert.deepEqual(result.recentLeads, []);
-  assert.equal(result.totalLeads, 1);
+  assert.equal(result.totalLeads, 0);
+  assert.equal(result.newToday, 0);
+  assert.deepEqual(result.statuses, {});
 });
 
 test('dashboard recent leads omit private notes and raw form fields and cap at eight', () => {
@@ -39,4 +41,11 @@ test('dashboard recent leads omit private notes and raw form fields and cap at e
   assert.equal(result.recentLeads[0].id, '0');
   assert.equal('notes' in result.recentLeads[0], false);
   assert.equal('formFields' in result.recentLeads[0], false);
+});
+
+test('dashboard summary hides content metrics from users without content access', () => {
+  const result = buildDashboardSummary({ leads: [{ id: 'lead-1' }], blogs: [{ status: 'published' }, { status: 'draft' }], canLeads: true, canContent: false, now: fixedNow });
+  assert.equal(result.totalBlogs, 0);
+  assert.equal(result.publishedBlogs, 0);
+  assert.equal(result.drafts, 0);
 });
