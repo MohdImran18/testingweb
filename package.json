@@ -18,7 +18,7 @@
     "node": ">=20.9.0"
   },
   "dependencies": {
-    "concurrently": "^9.2.1",
+    "concurrently": "^10.1.0",
     "framer-motion": "^12.23.24",
     "html-react-parser": "^5.2.10",
     "lucide-react": "^0.552.0",
