@@ -309,3 +309,14 @@ No production login, email provider, rate-limit store, PostgreSQL database, Clou
 - [x] Verify non-API and unmatched paths are handled explicitly.
 
 This changes only internal route classification metadata; it does not change API paths, HTTP handlers, response payloads, permissions or storage. Full CI is required before this work is complete.
+
+
+### Admin dashboard summary service extraction — 2026-12-21
+
+- [x] Extract dashboard aggregation into `server/admin-dashboard.js` without changing the `/api/admin/dashboard` response contract.
+- [x] Preserve status counts, UTC-day `newToday`, blog totals and the eight-record recent-lead cap.
+- [x] Preserve role-based recent-lead visibility and omit private `notes` and raw `formFields` from the recent-lead projection.
+- [x] Add deterministic unit tests for counts, visibility, privacy projection and record cap.
+- [x] Include the new module in `check:server` syntax validation.
+
+The HTTP route, authentication, authorization, data stores and response field names remain in `server.js` unchanged. This is a small service-boundary extraction, not a complete admin API migration. Full CI is required before considering it complete.
