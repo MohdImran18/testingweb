@@ -553,3 +553,15 @@ This is input canonicalization only. It does not rotate session secrets, rewrite
 - [ ] Run the full test suite, syntax checks, TypeScript, Next.js build and CI on the latest PR head.
 
 Audit finding: the local JSON bootstrap path used a read-then-write sequence with putRecord despite the shared atomic user-creation helper already being available. It now uses the helper, closing that bypass. No production user, database, deployment or merge was changed.
+
+
+### Admin authentication and site-image authorization regression tests — Package #40
+
+- [x] Restore canonical Base64URL validation for signed session payloads and HMAC signatures in the checked-in auth service; the existing regression test was present but the implementation had drifted.
+- [x] Enforce the expected scrypt hash structure, salt encoding and 64-byte key encoding before timing-safe comparison.
+- [x] Extend requireUser tests for missing accounts, current-role enforcement and invalid stored session-version values.
+- [x] Add isolated site-image controller tests proving non-content users are denied before storage access, content users can read, unsupported methods are rejected, external media URLs are rejected, and approved upload references are persisted with activity logging.
+- [x] Add the new test file to server syntax validation.
+- [ ] Run Node test suite, syntax checks, TypeScript, production build and CI on the latest PR head.
+
+Audit note: the canonical-encoding test existed while the checked-in authentication implementation did not enforce canonical encodings. This package reconciles the implementation with the test contract. No production accounts, sessions, media, database, deployment or merge were changed.
