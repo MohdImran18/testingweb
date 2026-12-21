@@ -421,3 +421,15 @@ Security review follow-ups remain: explicitly evaluate CSRF/origin defenses, rev
 - [x] Add focused upload-policy tests and syntax validation.
 
 The existing 42 MB request-body ceiling and content-management permission check are preserved. This does not add request-rate limiting or antivirus scanning; those remain separate operational controls.
+
+
+### Request-body and login-abuse review — Package #29
+
+- [x] Replaced repeated string concatenation and repeated UTF-8 byte counting with bounded Buffer chunk accumulation.
+- [x] Reject oversized declared `Content-Length` before buffering and enforce the byte ceiling while streaming.
+- [x] Handle invalid limits, malformed JSON, stream errors, and aborted requests explicitly.
+- [x] Preserve the existing default 8 MB API body limit and 42 MB media-upload body limit.
+- [x] Confirm existing login throttles are already present: 12 attempts per IP and 8 per email/IP pair per 15-minute window, with PostgreSQL-backed counters when database storage is enabled.
+- [x] Add focused request-body reader tests and syntax validation.
+
+The existing login throttle is retained rather than duplicated. The in-memory limiter is process-local when PostgreSQL is not configured; multi-instance deployments should use shared persistent rate-limit storage. No production configuration or database was changed.
