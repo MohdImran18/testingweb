@@ -201,7 +201,7 @@ test('robots and generated sitemap retain the intended public SEO routes', () =>
 
   assert.match(robots, /allow:\s*['"]\/['"]/);
   assert.match(robots, /disallow:\s*\[['"]\/admin['"],\s*['"]\/api\//);
-  assert.match(robots, /sitemap:.*sitemap\\.xml/);
+  assert.match(robots, /sitemap:.*sitemap\.xml/);
   assert.match(sitemap, /public['"],\s*['"]original['"]/);
   assert.match(sitemap, /news\.html/);
   assert.match(sitemap, /api\/public\/blogs/);
