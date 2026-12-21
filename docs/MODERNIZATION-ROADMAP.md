@@ -490,3 +490,16 @@ Existing signed tokens without the new session-version claim are rejected after 
 Website enquiry submissions already have IP and email/IP rate limits. They do not yet have a stable client idempotency key. Automatic duplicate matching by email/phone was intentionally not added because it could suppress legitimate repeat enquiries. Add durable request idempotency after the frontend contract and retention policy are agreed.
 
 This package changes application code and tests only. It does not execute production migrations, access production data, deploy, or merge the pull request.
+
+
+### Concurrent content slug updates — Package #35
+
+- [x] Add storage-level updateRecordIfUnique with the same target-slug advisory lock used by create operations.
+- [x] Exclude the current record when checking uniqueness, so unchanged slugs remain valid.
+- [x] Update project and blog slug edits through the atomic storage method; retain normal updates for edits that do not change the slug.
+- [x] Return controlled 409 conflicts when another record owns the requested slug.
+- [x] Add JSON fallback and PostgreSQL transaction-sequence regression tests.
+- [x] Repair malformed literal newline escapes in the project/blog create route source introduced during the previous package.
+- [ ] Run local syntax, complete test suite, TypeScript and production build; then obtain green CI on the latest PR head.
+
+Scope note: slug uniqueness is protected for API create/update paths. Existing PostgreSQL unique indexes cover blogs and projects; categories rely on the transactional advisory-lock path because no category unique index was introduced. JSON fallback locking is process-local and assumes the single Node API process used by this deployment. Production DB, migration, deployment and merge remain untouched.
