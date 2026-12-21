@@ -389,3 +389,14 @@ These are mapping-only extractions. Existing API routes and response contracts r
 - [x] Add role-matrix and immutability regression tests; include module syntax validation.
 
 This consolidates the existing policy without broadening permissions or changing route behavior. Route-level authorization remains enforced in `server.js` and the site-image controller; this is not a full penetration test or deployment sign-off.
+
+
+### Admin session-token hardening — 2026-12-21
+
+- [x] Reject signed session tokens with extra segments or malformed Base64URL fields.
+- [x] Validate signed claims: non-empty string subject and safe-integer expiry.
+- [x] Preserve HMAC-SHA256 verification, timing-safe signature comparison, and existing session TTL.
+- [x] Add regression coverage for valid, tampered, malformed, expired and cookie-parser cases.
+- [x] Add authentication service syntax validation to `check:server`.
+
+Security review follow-ups remain: explicitly evaluate CSRF/origin defenses, reverse-proxy trust assumptions, upload resource limits and content-serving policy. `SameSite=Lax` is currently set on the session cookie, but this change does not claim a complete CSRF assessment. No production secrets, sessions, users or uploads were changed.
