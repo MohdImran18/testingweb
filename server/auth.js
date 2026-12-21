@@ -59,10 +59,11 @@ function createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, g
   }
   async function requireUser(req, res, roles = null) {
     const token = cookies(req).cb_admin_session;
-    const userId = token && verifySession(token);
-    if (!userId) { json(res, 401, { error: 'Please sign in to continue.' }); return null; }
-    const user = await getRecord('users', userId);
-    if (!user || !user.active) { json(res, 401, { error: 'Your admin session is no longer active.' }); return null; }
+    const session = token && verifySessionDetails(token);
+    if (!session) { json(res, 401, { error: 'Please sign in to continue.' }); return null; }
+    const user = await getRecord('users', session.userId);
+    const currentSessionVersion = Number.isSafeInteger(user?.sessionVersion) && user.sessionVersion >= 0 ? user.sessionVersion : 0;
+    if (!user || !user.active || session.sessionVersion !== currentSessionVersion) { json(res, 401, { error: 'Your admin session is no longer active.' }); return null; }
     if (roles && !roles.includes(user.role)) { json(res, 403, { error: 'You do not have permission to perform this action.' }); return null; }
     return user;
   }
