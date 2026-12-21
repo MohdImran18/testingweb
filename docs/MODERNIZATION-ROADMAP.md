@@ -225,3 +225,22 @@ Added:
 - [ ] Confirm latest CI passes with Node 26's `node:sqlite` support.
 - [ ] Build read-only PostgreSQL export and D1 dry-run import after exact source field mappings are finalized.
 - [ ] Do not create remote resources or deploy until explicit approval and preview compatibility validation.
+
+
+### PostgreSQL → D1 migration preflight tooling — 2026-12-21
+
+Added:
+- `scripts/d1-migration-plan.cjs`: connects to the configured PostgreSQL source using a read-only connection/transaction, reads `admin_records` and media metadata from `admin_media`, reports aggregate checks, and optionally writes a protected SQL staging export.
+- `tests/d1-migration-plan.test.cjs`: tests privacy-safe reporting, duplicate admin-email detection, scrypt hash compatibility checks, unmapped collection warnings, ID/hash preservation, SQL escaping and media metadata staging.
+- `docs/D1-MIGRATION-RUNBOOK.md`: documents report-only mode, protected SQL output, blockers and explicit non-actions.
+
+- [x] Add read-only PostgreSQL source inspection.
+- [x] Add preflight checks for admin emails, scrypt hashes, IDs, content slugs and media metadata.
+- [x] Preserve complete JSON records and primary IDs in the D1 `legacy_records` staging table.
+- [x] Stage media metadata only; no binary data or R2 transfer.
+- [x] Ensure generated SQL is never automatically executed; output requires explicit path and uses owner-only file permissions.
+- [ ] Run against an authorized PostgreSQL snapshot and review the aggregate report.
+- [ ] Apply export to disposable local D1 and compare counts/JSON/hash checks.
+- [ ] Finalize typed table mappings and R2 media transfer before application cutover.
+
+No source PostgreSQL rows, local source files, D1 databases, Cloudflare resources or production settings were modified. No actual production data export was performed in this work package.
