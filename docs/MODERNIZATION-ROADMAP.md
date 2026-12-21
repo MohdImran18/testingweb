@@ -138,3 +138,13 @@ Added `tests/legacy-pages.test.cjs` to the existing Node test suite. It covers t
 
 These are source/inventory regression checks only. They do not replace browser-level Playwright route, visual or form-submission tests.
 
+### CI baseline verification — 2026-12-21
+
+The existing CI baseline has now been reproduced on the modernization branch. Run [50717395889](https://github.com/MohdImran18/testingweb/actions/runs/50717395889) passed dependency installation, server syntax checks, TypeScript, the Node test suite (including the legacy-page regression tests), production dependency audit and the Next.js production build.
+
+- [x] Reproduce the existing CI checks on the modernization branch.
+- [x] Add and pass source/inventory regression checks for the legacy page renderer and enquiry form wiring.
+- [ ] Add browser-level route, link/asset, SEO and desktop/mobile checks. Playwright is not currently a project dependency; do not claim browser E2E coverage until it is installed and executed against a safe preview/staging environment.
+- [ ] Exercise enquiry submission only against a test API/database and test email sink; never submit synthetic enquiries to production.
+
+The CI baseline is complete for the current toolchain, but work package #12 remains partially complete until browser-level coverage and isolated form-flow validation are implemented.
