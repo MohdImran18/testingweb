@@ -262,3 +262,18 @@ Added:
 - [ ] Validate login compatibility through the actual application authentication service before preview cutover.
 
 This package tests generated SQL with Node's built-in SQLite engine. It does not create a Wrangler D1 database, connect to production PostgreSQL, or prove production login behavior. No production data was used.
+
+
+### Typed D1 staging projections — 2026-12-21
+
+- [x] Extend the migration SQL generator to populate typed projections for users, leads, blogs, projects, categories, SEO pages, site images and admin activity.
+- [x] Preserve every source row and complete JSON payload in `legacy_records`; retain complete JSON in typed-table `data_json` as well.
+- [x] Keep unknown or incomplete SEO/site-image records in the compatibility bucket rather than guessing their key fields.
+- [x] Keep client-partner projection disabled because the current storage adapter does not confirm the partner collection name or source field mapping.
+- [x] Extend synthetic SQLite execution tests to check all eight typed-table counts.
+- [x] Verify a synthetic imported scrypt hash using the existing `server/auth.js` password verification function.
+- [ ] Confirm the actual SEO page key, site-image slot key and any partner collection from an authorized sanitized source snapshot before enabling additional mappings.
+- [ ] Run parity reports against an approved source export and a real local Wrangler D1 database.
+- [ ] Build and test the runtime D1 repository/storage adapter separately; the app still uses its existing PostgreSQL/JSON storage.
+
+No production database, credentials, live admin account or Cloudflare resource was used or modified. Package validates SQL projections and fixture hash compatibility only.
