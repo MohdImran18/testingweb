@@ -51,7 +51,7 @@ test('blog update sanitizes content and protects IDs and creation metadata', () 
 test('publishing a draft stamps publishAt while invalid statuses do not overwrite status', () => {
   const published = domain.normalizeBlogUpdate({ status: 'published' }, { id: 'b-2', status: 'draft', publishAt: '' });
   assert.equal(published.status, 'published');
-  assert.equal(published.publishAt, times[1]);
+  assert.equal(published.publishAt, times[2]);
   const unchanged = domain.normalizeBlogUpdate({ status: 'invalid' }, { id: 'b-3', status: 'scheduled' });
   assert.equal(unchanged.status, 'scheduled');
 });
