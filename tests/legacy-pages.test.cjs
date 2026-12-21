@@ -27,7 +27,6 @@ test('legacy route source directory exists and contains the expected page invent
     'services.html',
     'projects.html',
     'contact.html',
-    'assessment.html',
     'class-1.html',
     'class-2.html',
     'class-3.html',
@@ -35,7 +34,6 @@ test('legacy route source directory exists and contains the expected page invent
     'blog.html',
     'news.html',
   ]) {
-    if (required === 'assessment.html') continue; // assessment is an App Router page, not a legacy HTML file.
     assert.ok(pages.includes(required), `missing legacy page: ${required}`);
   }
 });
@@ -83,4 +81,17 @@ test('homepage preserves the authored introduction video and media-features sect
 test('legacy news alias remains a redirect target to the blog route', () => {
   const route = fs.readFileSync(CATCH_ALL_ROUTE, 'utf8');
   assert.match(route, /slug\[0\]\s*===\s*['"]news\.html['"][\s\S]*?redirect\(['"]\/blog['"]\)/);
+});
+
+test('assessment route remains an App Router page', () => {
+  const assessmentRoute = path.join(REPO_ROOT, 'app', 'assessment', 'page.tsx');
+  assert.ok(fs.existsSync(assessmentRoute), 'assessment page route must remain present');
+});
+
+test('legacy enquiry handler posts to the same-origin API and handles failures', () => {
+  const component = fs.readFileSync(path.join(REPO_ROOT, 'components', 'LegacyDocument.tsx'), 'utf8');
+  assert.match(component, /fetch\(["']\/api\/enquiries["']/);
+  assert.match(component, /method:\s*["']POST["']/);
+  assert.match(component, /credentials:\s*["']same-origin["']/);
+  assert.match(component, /if\s*\(!response\.ok\)\s*throw/);
 });
