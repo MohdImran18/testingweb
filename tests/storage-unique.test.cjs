@@ -154,13 +154,13 @@ test('PostgreSQL user creation locks normalized email and inserts into users col
   assert.equal(result.user.email, 'admin@example.com');
   assert.deepEqual(calls.map(call => call.sql), [
     'BEGIN',
-    'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
-    "SELECT 1 FROM admin_records WHERE collection='users' AND lower(data->>'email')=$1 LIMIT 1",
+    "SELECT pg_advisory_xact_lock(hashtext('users'), hashtext('security-write'))",
+    "SELECT 1 FROM admin_records WHERE collection='users' AND lower(btrim(data->>'email'))=$1 LIMIT 1",
     "INSERT INTO admin_records(id, collection, data, updated_at) VALUES($1,'users',$2::jsonb,NOW())",
     'COMMIT',
     'RELEASE'
   ]);
-  assert.equal(calls[1].params[1], 'admin@example.com');
+  assert.deepEqual(calls[2].params, ['admin@example.com']);
 });
 
 
