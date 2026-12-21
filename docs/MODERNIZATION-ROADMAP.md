@@ -368,3 +368,14 @@ This is a mapping-only extraction. Project API routes and response contracts rem
 - [x] Add deterministic tests for creation, content sanitization, metadata protection, tags, statuses and publication timestamps; add module syntax validation.
 
 This is a mapping-only extraction; API routes and response contracts remain in `server.js`. The sanitizer remains the existing application helper and its security properties are not expanded by this refactor.
+
+
+### Admin categories and SEO domain mapping extraction — 2026-12-21
+
+- [x] Extract category record construction into `server/category-domain.js` while preserving existing name/slug handling and creation timestamp.
+- [x] Extract SEO metadata record construction into `server/seo-domain.js` while preserving field limits, robots default, record ID/path and updater metadata.
+- [x] Keep route permissions, required-field/path validation, duplicate checks, persistence and activity logging in `server.js`.
+- [x] Add focused category/SEO mapping tests and module syntax checks.
+- [x] Correct the blog publishing test's deterministic clock expectation after its earlier failure; application timestamp behavior is unchanged.
+
+These are mapping-only extractions. Existing API routes and response contracts remain in `server.js`.
