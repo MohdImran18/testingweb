@@ -10,8 +10,8 @@ const { createAdminRequestGuard } = require('../server/admin-request-guard');
 const { getAdminAccess } = require('../server/admin-access');
 const { isAllowedAdminMutation } = require('../server/admin-csrf');
 
-async function withApi(handler, run) {
-  const server = http.createServer(handler);
+async function withApi(handlerOrServer, run) {
+  const server = typeof handlerOrServer === 'function' ? http.createServer(handlerOrServer) : handlerOrServer;
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   try { await run(`http://127.0.0.1:${port}`); }
