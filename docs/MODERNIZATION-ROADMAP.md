@@ -148,3 +148,16 @@ The existing CI baseline has now been reproduced on the modernization branch. Ru
 - [ ] Exercise enquiry submission only against a test API/database and test email sink; never submit synthetic enquiries to production.
 
 The CI baseline is complete for the current toolchain, but work package #12 remains partially complete until browser-level coverage and isolated form-flow validation are implemented.
+
+
+### Asset and SEO route audit — 2026-12-21
+
+The 37 legacy HTML pages and public CSS were scanned for local asset references. The audit found nine broken product-listing image references and a legacy renderer issue that dropped same-origin stylesheets. Both have been corrected on this branch and protected by regression assertions. The homepage brochure PDF was verified to exist.
+
+Detailed findings: [Asset and SEO route audit](./ASSET-AND-SEO-ROUTE-AUDIT.md).
+
+- [x] Scan legacy HTML and CSS for local static asset references.
+- [x] Correct product listing image URLs and preserve same-origin stylesheet links.
+- [x] Add regression tests for local asset existence, stylesheet retention and sitemap/robots source contracts.
+- [ ] Verify generated `/sitemap.xml` and `/robots.txt` from a preview deployment.
+- [ ] Verify live browser network requests and desktop/mobile rendering after a safe preview URL is available.
