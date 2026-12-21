@@ -330,3 +330,14 @@ The HTTP route, authentication, authorization, data stores and response field na
 - [x] Add unit tests for status/search combinations and empty field values; include the module in server syntax checks.
 
 This is a pure filtering extraction only. POST/PATCH workflows, email notification, activity logging, storage and permissions are unchanged. Full CI is required before considering this package complete.
+
+
+### Lead domain mapping extraction — 2026-12-21
+
+- [x] Move lead payload normalization and lead-update mapping into `server/lead-domain.js` behind injected runtime helpers.
+- [x] Preserve current field allowlist, field length limits, email normalization, default values, note attribution and timestamps.
+- [x] Keep HTTP validation, authorization, persistence, activity logging and notification delivery in `server.js`.
+- [x] Add deterministic unit tests for creation defaults, bounded form fields, update allowlisting, private-field preservation, notes and dependency requirements.
+- [x] Include the new domain module in server syntax validation.
+
+This extraction changes no API routes or response contracts and does not move persistence or side effects. Full CI remains required before merge or deployment.
