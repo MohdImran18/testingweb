@@ -541,7 +541,8 @@ async function handleApi(req, res, url) {
       if ((await listRecords('projects')).some(p => p.slug === slug)) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
       const status = body.status === 'published' ? 'published' : 'draft';
       const project = createProjectRecord({ body, title, slug, status, createdBy: user.email });
-      const projectCreate = await createRecordIfUnique('projects', project);\n      if (!projectCreate.created) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
+      const projectCreate = await createRecordIfUnique('projects', project);
+      if (!projectCreate.created) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
       await logActivity(user, 'created', 'project', project.id, { title, status });
       return json(res, 201, { project });
     }
@@ -583,7 +584,9 @@ async function handleApi(req, res, url) {
       if ((await listRecords('blogs')).some(b => b.slug === slug)) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
       const status = ['draft','published','scheduled'].includes(body.status) ? body.status : 'draft';
       const blog = createBlogRecord({ body, title, slug, status, defaultAuthor: user.name });
-      const blogCreate = await createRecordIfUnique('blogs', blog);\n      if (!blogCreate.created) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });\n      await logActivity(user, 'created', 'blog', blog.id, { title }); return json(res, 201, { blog });
+      const blogCreate = await createRecordIfUnique('blogs', blog);
+      if (!blogCreate.created) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
+      await logActivity(user, 'created', 'blog', blog.id, { title }); return json(res, 201, { blog });
     }
     const blogMatch = pathname.match(/^\/api\/admin\/blogs\/([^/]+)$/);
     if (blogMatch && ['PATCH','DELETE'].includes(method)) {
