@@ -607,3 +607,15 @@ Audit finding: public project responses previously removed only `internalNotes`,
 - [ ] Run the complete Node test suite, server syntax checks, TypeScript and production build; verify GitHub Actions on the latest PR head.
 
 No production records, credentials, database schema, Cloudflare resources, deployment or PR merge were changed. Validation is aligned with the current admin forms; new form fields must be added to the corresponding allowlists and tests.
+
+
+### Request-body boundary integration tests — Package #44
+
+- [x] Extract JSON-object enforcement and HTTP error mapping into lib/json-object-body-reader.cjs; retain the existing bounded streaming JSON parser.
+- [x] Keep the production API dispatcher and site-image controller on the shared JSON-object reader.
+- [x] Add local HTTP-server regression tests for valid JSON objects, null/array/primitive rejection, malformed JSON and oversized request bodies.
+- [x] Verify client input errors map to HTTP 400/413 while unexpected errors remain eligible for the generic 500 response.
+- [x] Add helper and test syntax checks to check:server.
+- [ ] Run the full Node suite, server syntax checks, TypeScript, production build and GitHub Actions on the latest branch head.
+
+These tests use only an ephemeral loopback HTTP server and synthetic payloads. They do not contact production APIs, create leads, modify database records, deploy, or merge the PR.

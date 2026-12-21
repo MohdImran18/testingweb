@@ -13,6 +13,8 @@ const { mediaSignatureMatches } = require('./lib/media-signature.cjs');
 const { parseMediaDataUrl, isSupportedMediaType } = require('./lib/media-upload-policy.cjs');
 const { createJsonBodyReader } = require('./lib/json-body-reader.cjs');
 const readJsonBody = createJsonBodyReader();
+const { createJsonObjectBodyReader, jsonBodyErrorStatus } = require('./lib/json-object-body-reader.cjs');
+const readObjectBody = createJsonObjectBodyReader(readJsonBody);
 const { createStorage } = require('./server/storage');
 const { createAuthService } = require('./server/auth');
 const { createEmailService } = require('./server/email');
@@ -29,7 +31,7 @@ const { getAdminAccess } = require('./server/admin-access');
 const { projectPublicRecord, blogPublicRecord } = require('./server/public-content');
 const { isAllowedAdminMutation } = require('./server/admin-csrf');
 const {
-  isValidContentSlug, isValidSeoPath, isPlainObject, validateLoginPayload,
+  isValidContentSlug, isValidSeoPath, validateLoginPayload,
   validateLeadPayload, validateLeadUpdatePayload, validateProjectPayload,
   validateBlogPayload, validateCategoryPayload, validateSeoPayload,
   validateUserCreatePayload, validateUserUpdatePayload, validatePartnerPayload,
@@ -121,24 +123,6 @@ function safeContentUrl(value) {
   if (/^[a-z0-9][a-z0-9._/-]*(?:[?#][^<>"']*)?$/i.test(url)) return url;
   return '';
 }
-function readBody(req, maxBytes = MAX_BODY) {
-  return readJsonBody(req, maxBytes);
-}
-async function readObjectBody(req, maxBytes = MAX_BODY) {
-  const body = await readBody(req, maxBytes);
-  if (!isPlainObject(body)) {
-    const error = new Error('Request body must be a JSON object.');
-    error.statusCode = 400;
-    throw error;
-  }
-  return body;
-}
-function bodyErrorStatus(error) {
-  if (Number.isInteger(error?.statusCode)) return error.statusCode;
-  if (['Invalid JSON body', 'Invalid Content-Length', 'Request body must be a JSON object.'].includes(error?.message)) return 400;
-  if (error?.message === 'Request body too large') return 413;
-  return 0;
-}
 function readJsonFile(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
 }
@@ -214,7 +198,7 @@ async function handleApi(req, res, url) {
       });
       return json(res, 201, { message: 'Thank you. Your enquiry has been received.', enquiryId: enquiry.id });
     } catch (error) {
-      const status = bodyErrorStatus(error) || 500;
+      const status = jsonBodyErrorStatus(error) || 500;
       return json(res, status, { error: status === 500 ? 'Unable to process enquiry.' : error.message });
     }
   }
@@ -242,7 +226,7 @@ async function handleApi(req, res, url) {
       await logActivity(user, 'login', 'auth', user.id);
       return json(res, 200, { user: safeUser(user) });
     } catch (error) {
-      const status = bodyErrorStatus(error) || 500;
+      const status = jsonBodyErrorStatus(error) || 500;
       return json(res, status, { error: status === 500 ? 'Unable to sign in.' : error.message });
     }
   }
@@ -743,7 +727,7 @@ const server = http.createServer(async (req, res) => {
   } catch(error) {
     console.error('API error:', { routeGroup: req.apiRouteGroup || resolveApiRouteGroup(url.pathname), message: error?.message || String(error) });
     if(!res.headersSent) {
-      const status = bodyErrorStatus(error) || 500;
+      const status = jsonBodyErrorStatus(error) || 500;
       json(res, status, { error: status === 500 ? 'Internal server error. Please try again.' : error.message });
     }
   }
