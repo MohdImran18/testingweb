@@ -214,16 +214,18 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
     if (useDatabase) {
       const client = await pool.connect();
       try {
-        await client.query(
-          "INSERT INTO admin_records(id, collection, data, updated_at) VALUES($1,'users',$2::jsonb,NOW())",
-          [normalizedUser.id, JSON.stringify(normalizedUser)]
+        await client.query('BEGIN');
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('users'), hashtext('security-write'))");
+        const existing = await client.query(
+          "SELECT 1 FROM admin_records WHERE collection='users' AND lower(btrim(data->>'email'))=$1 LIMIT 1",
+          [email]
         );
         if (existing.rowCount) {
           await client.query('ROLLBACK');
           return { created: false, user: null };
         }
         await client.query(
-          'INSERT INTO admin_records(id, collection, data, updated_at) VALUES($1,\'users\',$2::jsonb,NOW())',
+          "INSERT INTO admin_records(id, collection, data, updated_at) VALUES($1,'users',$2::jsonb,NOW())",
           [normalizedUser.id, JSON.stringify(normalizedUser)]
         );
         await client.query('COMMIT');
@@ -243,6 +245,66 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
       store.users.unshift(normalizedUser);
       writeFallbackStore(store);
       return { created: true, user: normalizedUser };
+    });
+  }
+
+  async function updateUserSafely(id, changes) {
+    if (!id || !changes || typeof changes !== 'object') throw new TypeError('User update requires an ID and changes.');
+    if (useDatabase) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('users'), hashtext('security-write'))");
+        const rows = await client.query("SELECT id, data FROM admin_records WHERE collection='users' FOR UPDATE");
+        const currentRow = rows.rows.find(row => row.id === id);
+        if (!currentRow) {
+          await client.query('ROLLBACK');
+          return { updated: false, reason: 'not_found', user: null };
+        }
+        const current = currentRow.data;
+        const updated = { ...current, ...changes };
+        const securityChanged = updated.active !== current.active || updated.role !== current.role || updated.passwordHash !== current.passwordHash;
+        if (current.active === true && current.role === 'super_admin'
+          && (updated.active !== true || updated.role !== 'super_admin')) {
+          const activeAdmins = rows.rows.filter(row => row.data?.active === true && row.data?.role === 'super_admin').length;
+          if (activeAdmins <= 1) {
+            await client.query('ROLLBACK');
+            return { updated: false, reason: 'last_super_admin', user: null };
+          }
+        }
+        if (securityChanged) updated.sessionVersion = (Number.isSafeInteger(current.sessionVersion) && current.sessionVersion >= 0 ? current.sessionVersion : 0) + 1;
+        const result = await client.query(
+          "UPDATE admin_records SET data=$3::jsonb, updated_at=NOW() WHERE collection='users' AND id=$1 RETURNING id",
+          [id, 'users', JSON.stringify(updated)]
+        );
+        if (!result.rowCount) {
+          await client.query('ROLLBACK');
+          return { updated: false, reason: 'not_found', user: null };
+        }
+        await client.query('COMMIT');
+        return { updated: true, user: updated };
+      } catch (error) {
+        try { await client.query('ROLLBACK'); } catch { /* preserve original error */ }
+        throw error;
+      } finally { client.release(); }
+    }
+    return withCollectionLock('users', async () => {
+      const store = readFallbackStore();
+      store.users = Array.isArray(store.users) ? store.users : [];
+      const index = store.users.findIndex(item => item?.id === id);
+      if (index < 0) return { updated: false, reason: 'not_found', user: null };
+      const current = store.users[index];
+      const updated = { ...current, ...changes };
+      if (current.active === true && current.role === 'super_admin'
+        && (updated.active !== true || updated.role !== 'super_admin')) {
+        const activeAdmins = store.users.filter(item => item?.active === true && item?.role === 'super_admin').length;
+        if (activeAdmins <= 1) return { updated: false, reason: 'last_super_admin', user: null };
+      }
+      const securityChanged = updated.active !== current.active || updated.role !== current.role || updated.passwordHash !== current.passwordHash;
+      if (securityChanged) updated.sessionVersion = (Number.isSafeInteger(current.sessionVersion) && current.sessionVersion >= 0 ? current.sessionVersion : 0) + 1;
+      store.users[index] = updated;
+      writeFallbackStore(store);
+      return { updated: true, user: updated };
     });
   }
 
@@ -271,7 +333,7 @@ function createStorage({ fs, crypto, pool, useDatabase, paths, clean, readJsonFi
   }
   return {
     readFallbackStore, writeFallbackStore, initStorage, listRecords, getRecord,
-    putRecord, createRecordIfUnique, updateRecordIfUnique, createUserIfEmailUnique, saveLeadRecord, deleteRecord, findUserByEmail,
+    putRecord, createRecordIfUnique, updateRecordIfUnique, createUserIfEmailUnique, updateUserSafely, saveLeadRecord, deleteRecord, findUserByEmail,
   };
 }
 
