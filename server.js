@@ -592,7 +592,7 @@ async function handleApi(req, res, url) {
       if (!canContent) return json(res,403,{error:'Content management permission required.'}); return json(res,200,{categories:await listRecords('categories')});
     }
     if (pathname === '/api/admin/categories' && method === 'POST') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name) return json(res,400,{error:'Category name is required.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); await putRecord('categories',category); await logActivity(user,'created','category',category.id); return json(res,201,{category});
+      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name || !isValidContentSlug(slug)) return json(res,400,{error:'Enter a category name and a valid URL slug.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); await putRecord('categories',category); await logActivity(user,'created','category',category.id); return json(res,201,{category});
     }
     if (pathname === '/api/admin/seo' && method === 'GET') {
       if (!canContent) return json(res,403,{error:'SEO management permission required.'}); return json(res,200,{pages:await listRecords('seo')});
