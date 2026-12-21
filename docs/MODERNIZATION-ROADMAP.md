@@ -173,3 +173,16 @@ Detailed findings: [Asset and SEO route audit](./ASSET-AND-SEO-ROUTE-AUDIT.md).
 - [ ] Review TypeScript target/options and server-only boundaries before tightening compiler behavior.
 
 This is a documentation/editor-config foundation only; linting and formatting are not yet enforced by CI.
+
+
+### Node.js runtime and dependency audit — 2026-12-21
+
+Added [NODE-RUNTIME-DEPENDENCY-AUDIT.md](./NODE-RUNTIME-DEPENDENCY-AUDIT.md) covering the current Node pin/engine/CI mismatch, resolved dependency versions, and seven open Dependabot PRs.
+
+- [x] Compare `.node-version`, `package.json`, CI Node version and package-lock root declarations.
+- [x] Record the locked versions of the main runtime/framework/tooling dependencies.
+- [x] Review open Dependabot upgrade PRs and their latest PR-head CI results.
+- [x] Classify major upgrades separately from lower-risk updates; no dependency PR was merged.
+- [ ] Confirm the actual preview/production hosting runtime before narrowing the supported Node engine range.
+- [ ] Align CI with the exact Node pin after deployment runtime confirmation.
+- [ ] Rebase/recreate stale Dependabot PRs, then adopt updates one at a time with preview validation.
