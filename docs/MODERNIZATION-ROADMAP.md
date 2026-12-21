@@ -599,7 +599,7 @@ Audit finding: public project responses previously removed only `internalNotes`,
 - [x] Validate public and manual enquiry field types, list entries, consent values and custom formFields shape while preserving the existing QuickContactForm contract.
 - [x] Validate lead updates and permitted status values before normalizing or persisting them.
 - [x] Validate project and blog create/update fields, types and limits; bind supplied record IDs to the URL ID on edits.
-- [x] Restrict nested blog SEO metadata to the supported title, description and keywords strings.
+- [x] Restrict nested blog SEO metadata to the supported title, description, keywords, canonical, robots and Open Graph fields.
 - [x] Validate category, page SEO, canonical URL, robots directive and Open Graph image inputs.
 - [x] Validate admin user creation/update fields, role values, password type/length and active-state booleans.
 - [x] Validate partner schedules/priorities, site-image upload references and media upload payload types.

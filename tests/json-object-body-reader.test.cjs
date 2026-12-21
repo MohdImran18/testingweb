@@ -45,11 +45,10 @@ test('object body reader requires a JSON body reader dependency', () => {
   assert.throws(() => createJsonObjectBodyReader(), /requires a JSON body reader function/);
 });
 
-test('object body reader accepts JSON objects and defaults an empty body to an object', async () => {
-  const read = createJsonObjectBodyReader(async (_req, value) => value);
+test('object body reader accepts a parsed JSON object unchanged', async () => {
   const expected = { title: 'Clearbot', published: true };
-  assert.deepEqual(await read({}, expected), expected);
-  assert.deepEqual(await read({}, {}), {});
+  const read = createJsonObjectBodyReader(async () => expected);
+  assert.deepEqual(await read({}), expected);
 });
 
 test('object body reader preserves the configured default and per-route byte limits', async () => {
@@ -78,7 +77,7 @@ test('object body reader rejects null, arrays and primitive JSON values with HTT
   });
 });
 
-test('HTTP request body reader accepts object JSON', async () => {
+test('HTTP request body reader accepts object JSON and treats an empty body as an empty object', async () => {
   await withApi(async base => {
     const response = await fetch(base, {
       method: 'POST',
@@ -89,6 +88,10 @@ test('HTTP request body reader accepts object JSON', async () => {
     assert.deepEqual(await response.json(), {
       body: { name: 'Clearbot', status: 'draft' }
     });
+
+    const empty = await fetch(base, { method: 'POST' });
+    assert.equal(empty.status, 200);
+    assert.deepEqual(await empty.json(), { body: {} });
   });
 });
 
