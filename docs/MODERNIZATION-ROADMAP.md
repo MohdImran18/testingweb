@@ -131,3 +131,10 @@ A work package is not complete until applicable checks pass:
 - Preserve public URLs, canonical URLs, API response contracts, admin roles/permissions and existing password hashes.
 - Never commit credentials, tokens, production data or secrets.
 - Keep the production branch deployable; use preview environments for migration validation.
+
+### First regression implementation — 2026-12-21
+
+Added `tests/legacy-pages.test.cjs` to the existing Node test suite. It covers the 37-page legacy HTML inventory, catch-all source directory, all nine project enquiry forms/video sections, homepage media sections, assessment route, same-origin enquiry POST handling and the news alias redirect.
+
+These are source/inventory regression checks only. They do not replace browser-level Playwright route, visual or form-submission tests.
+
