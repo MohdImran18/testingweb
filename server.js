@@ -22,6 +22,7 @@ const { createProjectDomain } = require('./server/project-domain');
 const { createBlogDomain } = require('./server/blog-domain');
 const { createCategoryRecord } = require('./server/category-domain');
 const { createSeoRecord } = require('./server/seo-domain');
+const { getAdminAccess } = require('./server/admin-access');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -284,9 +285,7 @@ async function handleApi(req, res, url) {
 
   if (pathname.startsWith('/api/admin/')) {
     const user = await requireUser(req, res); if (!user) return;
-    const canLeads = ['super_admin','sales'].includes(user.role);
-    const canContent = ['super_admin','marketing'].includes(user.role);
-    const isSuper = user.role === 'super_admin';
+    const { canLeads, canContent, isSuper } = getAdminAccess(user.role);
 
     if (pathname === '/api/admin/client-partners' && method === 'GET') {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
