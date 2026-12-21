@@ -95,3 +95,26 @@ test('legacy enquiry handler posts to the same-origin API and handles failures',
   assert.match(component, /credentials:\s*["']same-origin["']/);
   assert.match(component, /if\s*\(!response\.ok\)\s*throw/);
 });
+test('legacy HTML links to local .html pages resolve to an existing route file', () => {
+  const pages = htmlFiles(ORIGINAL_DIR);
+  const knownPages = new Set(pages);
+  const broken = [];
+
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(ORIGINAL_DIR, page), 'utf8');
+    for (const match of html.matchAll(/\\bhref\\s*=\\s*(["'])(.*?)\\1/gi)) {
+      const href = match[2].trim();
+      if (!href || /^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(href)) continue;
+
+      let pathname;
+      try { pathname = decodeURIComponent(href.split(/[?#]/, 1)[0]); }
+      catch { continue; }
+      if (!/\\.html$/i.test(pathname)) continue;
+
+      const target = path.basename(pathname);
+      if (!knownPages.has(target)) broken.push(`${page} -> ${href}`);
+    }
+  }
+
+  assert.deepEqual(broken, [], `broken local HTML page links:\\n${broken.join('\\n')}`);
+});
