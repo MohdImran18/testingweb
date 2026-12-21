@@ -541,3 +541,15 @@ The PostgreSQL path uses a transaction-scoped advisory lock plus row locks. JSON
 - [ ] Run the complete test suite, syntax checks, TypeScript and Next.js production build; obtain green CI on the latest PR head.
 
 This is input canonicalization only. It does not rotate session secrets, rewrite existing password hashes, change login policy, or alter production users and sessions.
+
+
+### Admin user-creation authorization audit — Package #39
+
+- [x] Route local bootstrap Super Admin creation through the same atomic, case-insensitive createUserIfEmailUnique storage operation as normal admin-user creation.
+- [x] Preserve existing bootstrap accounts without overwriting their role, password, active state or profile.
+- [x] Reject unsupported explicit roles on the admin user-create endpoint instead of silently coercing them to the Sales role; retain Sales only when the role field is omitted.
+- [x] Confirm admin user list responses use safeUser and do not return password hashes; user administration remains Super Admin-only.
+- [x] Confirm content, leads, settings, activity, uploads and site-image handlers enforce their role capabilities after authentication.
+- [ ] Run the full test suite, syntax checks, TypeScript, Next.js build and CI on the latest PR head.
+
+Audit finding: the local JSON bootstrap path used a read-then-write sequence with putRecord despite the shared atomic user-creation helper already being available. It now uses the helper, closing that bypass. No production user, database, deployment or merge was changed.
