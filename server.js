@@ -18,6 +18,7 @@ const { createSiteImageController } = require('./server/routes/site-images');
 const { buildDashboardSummary } = require('./server/admin-dashboard');
 const { filterAdminLeads } = require('./server/admin-leads');
 const { createLeadDomain } = require('./server/lead-domain');
+const { createProjectDomain } = require('./server/project-domain');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -83,6 +84,9 @@ function json(res, status, payload, extraHeaders = {}) {
 function clean(value, max = 1000) { return String(value ?? '').trim().slice(0, max); }
 const { leadFromPayload, normalizeLeadUpdate } = createLeadDomain({
   clean, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString()
+});
+const { createProjectRecord, normalizeProjectUpdate } = createProjectDomain({
+  clean, safeSlug, safeContentUrl, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString()
 });
 function safeSlug(value) { return clean(value, 180).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 function safeContentUrl(value) {
@@ -524,14 +528,7 @@ async function handleApi(req, res, url) {
       if (!title || !slug) return json(res, 400, { error: 'Project title is required.' });
       if ((await listRecords('projects')).some(p => p.slug === slug)) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
       const status = body.status === 'published' ? 'published' : 'draft';
-      const project = {
-        id: crypto.randomUUID(), title, slug,
-        location: clean(body.location, 180), category: clean(body.category, 120),
-        summary: clean(body.summary, 1200), image: safeContentUrl(body.image),
-        videoUrl: safeContentUrl(body.videoUrl), detailUrl: safeContentUrl(body.detailUrl),
-        status, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-        createdBy: user.email
-      };
+      const project = createProjectRecord({ body, title, slug, status, createdBy: user.email });
       await putRecord('projects', project);
       await logActivity(user, 'created', 'project', project.id, { title, status });
       return json(res, 201, { project });
@@ -548,17 +545,11 @@ async function handleApi(req, res, url) {
         return json(res, 200, { ok: true });
       }
       const body = await readBody(req);
-      const updated = { ...current, updatedAt: new Date().toISOString() };
-      for (const key of ['title','location','category','summary','image','videoUrl','detailUrl']) {
-        if (body[key] !== undefined) updated[key] = ['image','videoUrl','detailUrl'].includes(key) ? safeContentUrl(body[key]) : clean(body[key], 1200);
-      }
+      const updated = normalizeProjectUpdate(body, current);
       if (body.slug !== undefined) {
-        const slug = safeSlug(body.slug);
-        if (!slug) return json(res, 400, { error: 'Project URL slug is required.' });
-        if ((await listRecords('projects')).some(p => p.id !== id && p.slug === slug)) return json(res, 409, { error: 'This project URL already exists.' });
-        updated.slug = slug;
+        if (!updated.slug) return json(res, 400, { error: 'Project URL slug is required.' });
+        if ((await listRecords('projects')).some(p => p.id !== id && p.slug === updated.slug)) return json(res, 409, { error: 'This project URL already exists.' });
       }
-      if (body.status !== undefined) updated.status = body.status === 'published' ? 'published' : 'draft';
       await putRecord('projects', updated);
       await logActivity(user, 'updated', 'project', id, { title: updated.title, status: updated.status });
       return json(res, 200, { project: updated });
