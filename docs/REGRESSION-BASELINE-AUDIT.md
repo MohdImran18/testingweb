@@ -57,3 +57,18 @@ This audit verifies the workflow definition and scripts in the repository. It do
 ## Safety
 
 Do not use production credentials, send real enquiries, change production data, or deploy while establishing this baseline. No runtime code or production resource was changed during this audit.
+
+## First implementation slice — legacy page source regression checks
+
+Added `tests/legacy-pages.test.cjs` using the existing Node built-in test runner (no new package or lockfile changes). It checks:
+
+- The legacy page inventory is present (37 HTML documents).
+- Every legacy document has an HTML shell, title and body.
+- The catch-all route continues to read from `public/original/` using a basename-safe file path.
+- All nine project case studies retain their project enquiry form, video section, email field and phone field.
+- The homepage retains the introduction-video and media-features sections.
+- The assessment App Router page remains present.
+- Legacy enquiry submission continues to use same-origin `POST /api/enquiries` and handles non-success responses.
+- The legacy `news.html` alias continues to redirect to `/blog`.
+
+These are **source/inventory regression checks**, not browser-level route, visual, or form-submission E2E tests. Playwright is still a separate follow-up. The new test file is automatically picked up by the existing `node --test` command.
