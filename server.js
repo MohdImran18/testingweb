@@ -77,6 +77,8 @@ const storage = createStorage({
 const { initStorage, listRecords, getRecord, putRecord, createRecordIfUnique, updateRecordIfUnique, createUserIfEmailUnique, saveLeadRecord, deleteRecord, findUserByEmail } = storage;
 const auth = createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, getRecord, putRecord });
 const { hashPassword, verifyPassword, signSession, verifySession, cookies, requireUser, logActivity, safeUser, setSessionCookie, clearSessionCookie } = auth;
+const { createAdminRequestGuard } = require('./server/admin-request-guard');
+const adminRequestGuard = createAdminRequestGuard({ isAllowedAdminMutation, requireUser, json });
 const { sendEnquiryEmail } = createEmailService({ transporter, NOTIFY_TO, htmlEscape });
 const siteImageController = createSiteImageController({
   manifestPath: SITE_IMAGE_MANIFEST, readJsonFile, listRecords, getRecord, putRecord, deleteRecord,
@@ -160,9 +162,7 @@ async function handleApi(req, res, url) {
   req.apiRouteGroup = routeGroup;
   const method = req.method;
 
-  if (pathname.startsWith('/api/admin/') && !isAllowedAdminMutation({ method, pathname, headers: req.headers })) {
-    return json(res, 403, { error: 'Cross-origin admin request rejected.' });
-  }
+  if (!adminRequestGuard.checkMutation(req, res, pathname, method)) return;
 
   if (method === 'GET' && pathname === '/api/health') return json(res, 200, { status: 'ok', service: 'Clearbot website API', storage: useDatabase ? 'postgresql' : 'local-json', emailConfigured: Boolean(transporter) });
 
@@ -287,7 +287,7 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname.startsWith('/api/admin/')) {
-    const user = await requireUser(req, res); if (!user) return;
+    const user = await adminRequestGuard.authenticate(req, res); if (!user) return;
     const { canLeads, canContent, isSuper } = getAdminAccess(user.role);
 
     if (pathname === '/api/admin/client-partners' && method === 'GET') {
