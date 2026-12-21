@@ -118,3 +118,15 @@ test('legacy HTML links to local .html pages resolve to an existing route file',
 
   assert.deepEqual(broken, [], `broken local HTML page links:\\n${broken.join('\n')}`);
 });
+
+test('legacy and published blog routes retain SEO metadata fallbacks and social metadata', () => {
+  const route = fs.readFileSync(CATCH_ALL_ROUTE, 'utf8');
+
+  assert.match(route, /api\/public\/seo\?path=/, 'route must request path-specific SEO data');
+  assert.match(route, /seo\?\.title\s*\|\|[\s\S]*?legacy\?\.title/, 'page title must fall back to legacy HTML metadata');
+  assert.match(route, /seo\?\.description\s*\|\|[\s\S]*?legacy\?\.description/, 'description must fall back to legacy HTML metadata');
+  assert.match(route, /alternates:\s*canonical\s*\?\s*\{\s*canonical\s*\}/, 'canonical URL metadata must be retained');
+  assert.match(route, /robots:\s*\{\s*index:\s*!noindex,\s*follow:\s*!nofollow\s*\}/, 'SEO robots directives must be respected');
+  assert.match(route, /openGraph:\s*\{[\s\S]*?title:\s*ogTitle,[\s\S]*?description:\s*ogDescription,[\s\S]*?images:/, 'Open Graph title, description and image metadata must be provided');
+  assert.match(route, /blog\?\.seo\?\.title\s*\|\|\s*blog\?\.title/, 'published blog pages must use blog SEO/title fallbacks');
+});
