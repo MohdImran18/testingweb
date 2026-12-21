@@ -16,6 +16,7 @@ const { createEmailService } = require('./server/email');
 const { resolveApiRouteGroup } = require('./server/routes/route-groups');
 const { createSiteImageController } = require('./server/routes/site-images');
 const { buildDashboardSummary } = require('./server/admin-dashboard');
+const { filterAdminLeads } = require('./server/admin-leads');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -506,10 +507,10 @@ async function handleApi(req, res, url) {
     }
     if (pathname === '/api/admin/leads' && method === 'GET') {
       if (!canLeads) return json(res, 403, { error: 'Lead management permission required.' });
-      let leads = await listRecords('leads');
-      const status = clean(url.searchParams.get('status'), 50); const q = clean(url.searchParams.get('q'), 150).toLowerCase();
-      if (status && status !== 'all') leads = leads.filter(l => l.status === status);
-      if (q) leads = leads.filter(l => [l.fullName,l.email,l.company,l.country,l.phone].some(v => String(v || '').toLowerCase().includes(q)));
+      const allLeads = await listRecords('leads');
+      const status = clean(url.searchParams.get('status'), 50);
+      const q = clean(url.searchParams.get('q'), 150);
+      const leads = filterAdminLeads(allLeads, { status, query: q });
       return json(res, 200, { total: leads.length, leads });
     }
     if (pathname === '/api/admin/leads' && method === 'POST') {
