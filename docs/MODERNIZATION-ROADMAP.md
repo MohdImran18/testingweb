@@ -341,3 +341,10 @@ This is a pure filtering extraction only. POST/PATCH workflows, email notificati
 - [x] Include the new domain module in server syntax validation.
 
 This extraction changes no API routes or response contracts and does not move persistence or side effects. Full CI remains required before merge or deployment.
+
+
+### CI regression fixes — 2026-12-21
+
+- [x] Correct the legacy route-group test expectation for `/api/public/seo` to match the intentional, specific `seo` route classification.
+- [x] Correct Base64URL `+` and `/` character substitutions in the isolated Worker session adapter; this fixes token encoding exercised by its HMAC verification test.
+- [ ] Re-run the complete CI workflow on the latest branch head and confirm all tests pass.
