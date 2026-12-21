@@ -30,13 +30,14 @@ function createContentApiController({
   projectPublicRecord,
   blogPublicRecord,
   sanitizeBlogHtml,
+  logActivity,
   now = () => Date.now()
 }) {
   const requiredFunctions = {
     listRecords, getRecord, putRecord, createRecordIfUnique, updateRecordIfUnique,
     deleteRecord, readObjectBody, json, clean, safeSlug, createProjectRecord,
     normalizeProjectUpdate, createBlogRecord, normalizeBlogUpdate, categoryDomain,
-    seoDomain, projectPublicRecord, blogPublicRecord, sanitizeBlogHtml, now
+    seoDomain, projectPublicRecord, blogPublicRecord, sanitizeBlogHtml, logActivity, now
   };
   for (const [name, value] of Object.entries(requiredFunctions)) {
     if (typeof value !== 'function') {

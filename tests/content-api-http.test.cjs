@@ -139,6 +139,14 @@ function createHarness() {
     projectPublicRecord,
     blogPublicRecord,
     sanitizeBlogHtml,
+    logActivity: async (user, action, entity, entityId, meta = {}) => {
+      await storage.putRecord('activity', {
+        id: 'activity-' + (++sequence),
+        userId: user?.id || null,
+        userEmail: user?.email || 'system',
+        action, entity, entityId, meta
+      });
+    },
     now
   });
 

@@ -119,7 +119,7 @@ const contentApiController = createContentApiController({
   listRecords, getRecord, putRecord, createRecordIfUnique, updateRecordIfUnique, deleteRecord,
   readObjectBody, json, clean, safeSlug, createProjectRecord, normalizeProjectUpdate,
   createBlogRecord, normalizeBlogUpdate, categoryDomain, seoDomain,
-  projectPublicRecord, blogPublicRecord, sanitizeBlogHtml
+  projectPublicRecord, blogPublicRecord, sanitizeBlogHtml, logActivity
 });
 function safeSlug(value) { return clean(value, 180).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 function safeContentUrl(value) {
@@ -266,11 +266,6 @@ async function handleApi(req, res, url) {
   }
   if (method === 'GET' && pathname === '/api/public/site-images') {
     return siteImageController.getPublic(res);
-  }
-  if (method === 'GET' && pathname === '/api/public/seo') {
-    const pagePath = clean(url.searchParams.get('path') || '/', 300);
-    const seo = (await listRecords('seo')).find(item => item.path === pagePath);
-    return json(res, 200, { seo: seo?.fields || null });
   }
   if (method === 'GET' && pathname.startsWith('/api/uploads/')) {
     const id = clean(pathname.slice('/api/uploads/'.length), 80);
