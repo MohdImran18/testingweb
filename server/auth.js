@@ -16,27 +16,32 @@ function createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, g
       return expected.length === derived.length && crypto.timingSafeEqual(expected, derived);
     } catch { return false; }
   }
-  function signSession(userId) {
-    const payload = Buffer.from(JSON.stringify({ sub: userId, exp: Date.now() + SESSION_TTL })).toString('base64url');
+  function signSession(userId, sessionVersion = 0) {
+    const payload = Buffer.from(JSON.stringify({
+      sub: userId,
+      sv: Number.isSafeInteger(sessionVersion) && sessionVersion >= 0 ? sessionVersion : 0,
+      exp: Date.now() + SESSION_TTL
+    })).toString('base64url');
     const signature = crypto.createHmac('sha256', sessionSecret).update(payload).digest('base64url');
     return `${payload}.${signature}`;
   }
-  function verifySession(token) {
+  function verifySessionDetails(token) {
     try {
       const parts = String(token).split('.');
       if (parts.length !== 2) return null;
       const [payload, signature] = parts;
-      // Accept only canonical unpadded Base64URL segments and the 32-byte
-      // SHA-256 HMAC representation produced by signSession.
       if (!/^[A-Za-z0-9_-]+$/.test(payload) || !/^[A-Za-z0-9_-]{43}$/.test(signature)) return null;
       const expected = crypto.createHmac('sha256', sessionSecret).update(payload).digest();
       const actual = Buffer.from(signature, 'base64url');
       if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
       const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-      if (typeof parsed.sub !== 'string' || !parsed.sub || !Number.isSafeInteger(parsed.exp)) return null;
-      return parsed.exp > Date.now() ? parsed.sub : null;
+      if (typeof parsed.sub !== 'string' || !parsed.sub || !Number.isSafeInteger(parsed.sv) || parsed.sv < 0 || !Number.isSafeInteger(parsed.exp)) return null;
+      return parsed.exp > Date.now() ? { userId: parsed.sub, sessionVersion: parsed.sv } : null;
     } catch { return null; }
+  }
+  function verifySession(token) {
+    return verifySessionDetails(token)?.userId || null;
   }
   function cookies(req) {
     const output = {};
@@ -75,7 +80,7 @@ function createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, g
     res.setHeader('Set-Cookie', `cb_admin_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
   }
   return {
-    hashPassword, verifyPassword, signSession, verifySession, cookies,
+    hashPassword, verifyPassword, signSession, verifySession, verifySessionDetails, cookies,
     requireUser, logActivity, safeUser, setSessionCookie, clearSessionCookie,
   };
 }
