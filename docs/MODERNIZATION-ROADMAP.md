@@ -25,6 +25,16 @@ Reference plan: the 2026-12-17 Clearbot website modernization issue snapshot (#8
 | Stale sitemap candidate | Root `sitemap.xml` exists while the app also has a sitemap route | Verify generated sitemap output before removing the root file |
 | Fragmented docs | `README.txt`, `README-LOCAL.md`, `README-ADMIN.md`, `SECURITY-AND-OPERATIONS.md`, historical notes | Consolidate after target architecture and deployment choices are confirmed |
 
+### Live repository verification — 2026-12-21
+
+A second audit was run against the current working branch, not just the uploaded ZIP. The detailed findings are in [HTML-RECONCILIATION-AUDIT.md](./HTML-RECONCILIATION-AUDIT.md).
+
+- Confirmed the catch-all route reads page files from `public/original/`; root HTML copies are not the current runtime source.
+- Confirmed all 36 root/public HTML pairs have different Git blob SHAs. No bulk overwrite or deletion is safe yet.
+- Confirmed 13 top-level root asset files have byte-identical counterparts in `public/assets/`; the nested root asset tree and all tooling references still need checking.
+- Confirmed neither root `index.html` nor `public/original/index.html` contains the old Render staging hostname at this revision.
+- Preserved the assessment route, one-off patch script, parser dependency, both sitemap candidates, all HTML files and all assets pending reference/content checks.
+
 **Important:** Work package #9 is audited but not yet safe to mark complete. The 36 HTML pairs are not identical, so deleting the root copies now could lose content. The source ZIP is a snapshot; re-run this inventory against the latest branch before applying deletions.
 
 ## Pending work list
