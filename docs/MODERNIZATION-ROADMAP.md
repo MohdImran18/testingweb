@@ -619,3 +619,18 @@ No production records, credentials, database schema, Cloudflare resources, deplo
 - [ ] Run the full Node suite, server syntax checks, TypeScript, production build and GitHub Actions on the latest branch head.
 
 These tests use only an ephemeral loopback HTTP server and synthetic payloads. They do not contact production APIs, create leads, modify database records, deploy, or merge the PR.
+
+
+### Public and admin content API HTTP integration — Package #45
+
+- [x] Extract the production project, blog, category and SEO endpoint handlers into server/content-api.js; the existing API dispatcher calls this exact controller for public and authenticated admin routes.
+- [x] Preserve current endpoints, methods, role checks, body validation, slug conflict behavior, activity audit logging and field mapping.
+- [x] Add local HTTP tests using the real session signer/verifier, admin request guard, role capability map, request-body parser, content controller and data-projection helpers.
+- [x] Verify unauthenticated and disabled-account rejection; Sales denial; Marketing and Super Admin content reads.
+- [x] Exercise project create/read/update/delete, read-only metadata preservation, duplicate slug conflicts and malformed IDs.
+- [x] Exercise blog create, content sanitization, public list visibility, future-scheduled suppression and public detail projection.
+- [x] Exercise category uniqueness, SEO persistence, unsafe canonical URL rejection and public SEO readback.
+- [x] Exercise public project publication filtering and removal of private fields.
+- [ ] Run the complete Node suite, server syntax checks, TypeScript, production build and GitHub Actions on the latest branch head.
+
+The HTTP harness uses ephemeral loopback ports, deterministic in-memory storage and synthetic users/content. It does not launch the production server, connect to production storage, send enquiries, access customer data, deploy or merge the PR.

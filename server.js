@@ -37,6 +37,7 @@ const {
   validateUploadPayload
 } = require('./lib/content-input-policy.cjs');
 const { parseRecordId } = require('./lib/record-id-policy.cjs');
+const { createContentApiController } = require('./server/content-api');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -114,6 +115,12 @@ const { createBlogRecord, normalizeBlogUpdate } = createBlogDomain({
 });
 const categoryDomain = createCategoryRecord({ clean, safeSlug, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString() });
 const seoDomain = createSeoRecord({ clean, now: () => new Date().toISOString() });
+const contentApiController = createContentApiController({
+  listRecords, getRecord, putRecord, createRecordIfUnique, updateRecordIfUnique, deleteRecord,
+  readObjectBody, json, clean, safeSlug, createProjectRecord, normalizeProjectUpdate,
+  createBlogRecord, normalizeBlogUpdate, categoryDomain, seoDomain,
+  projectPublicRecord, blogPublicRecord, sanitizeBlogHtml
+});
 function safeSlug(value) { return clean(value, 180).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 function safeContentUrl(value) {
   const url = clean(value, 1200);
@@ -240,21 +247,7 @@ async function handleApi(req, res, url) {
     clearSessionCookie(res); return json(res, 200, { ok: true });
   }
 
-  if (method === 'GET' && pathname === '/api/public/projects') {
-    const projects = (await listRecords('projects'))
-      .filter(p => p.status === 'published')
-      .sort((a,b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
-    return json(res, 200, { projects: projects.map(projectPublicRecord) });
-  }
-  if (method === 'GET' && pathname === '/api/public/blogs') {
-    const blogs = (await listRecords('blogs')).filter(b => b.status === 'published' || (b.status === 'scheduled' && b.publishAt && new Date(b.publishAt).getTime() <= Date.now())).sort((a,b) => String(b.publishAt || b.updatedAt).localeCompare(String(a.publishAt || a.updatedAt)));
-    return json(res, 200, { blogs: blogs.map(blog => blogPublicRecord(blog)) });
-  }
-  if (method === 'GET' && pathname.startsWith('/api/public/blog/')) {
-    const slug = decodeURIComponent(pathname.slice('/api/public/blog/'.length));
-    const blog = (await listRecords('blogs')).find(b => b.slug === slug && (b.status === 'published' || (b.status === 'scheduled' && b.publishAt && new Date(b.publishAt).getTime() <= Date.now())));
-    return blog ? json(res, 200, { blog: blogPublicRecord(blog, { includeContent: true, sanitizeHtml: sanitizeBlogHtml }) }) : json(res, 404, { error: 'Blog not found.' });
-  }
+  if (await contentApiController.handlePublic({ method, pathname, url, res })) return;
   if (method === 'GET' && pathname === '/api/public/client-partners') {
     const now = Date.now();
     const partners = (await listRecords('clientPartners'))
@@ -549,103 +542,7 @@ async function handleApi(req, res, url) {
       await saveLeadRecord(updated); await logActivity(user, 'updated', 'lead', id, { status: updated.status });
       return json(res, 200, { lead: updated });
     }
-    if (pathname === '/api/admin/projects' && method === 'GET') {
-      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      return json(res, 200, { projects: await listRecords('projects') });
-    }
-    if (pathname === '/api/admin/projects' && method === 'POST') {
-      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const body = await readObjectBody(req);
-      if (!validateProjectPayload(body)) return json(res, 400, { error: 'Project fields contain unsupported or invalid values.' });
-      const title = clean(body.title, 220);
-      const slug = safeSlug(body.slug || title);
-      if (!title || !isValidContentSlug(slug)) return json(res, 400, { error: 'Enter a project title and a valid URL slug.' });
-      if ((await listRecords('projects')).some(p => p.slug === slug)) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
-      const status = body.status === 'published' ? 'published' : 'draft';
-      const project = createProjectRecord({ body, title, slug, status, createdBy: user.email });
-      const projectCreate = await createRecordIfUnique('projects', project);
-      if (!projectCreate.created) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
-      await logActivity(user, 'created', 'project', project.id, { title, status });
-      return json(res, 201, { project });
-    }
-    const projectMatch = pathname.match(/^\/api\/admin\/projects\/([^/]+)$/);
-    if (projectMatch && ['PATCH', 'DELETE'].includes(method)) {
-      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const id = parseRecordId(projectMatch[1]);
-      if (!id) return json(res, 400, { error: 'Invalid project ID.' });
-      const current = await getRecord('projects', id);
-      if (!current) return json(res, 404, { error: 'Project not found.' });
-      if (method === 'DELETE') {
-        await deleteRecord('projects', id);
-        await logActivity(user, 'deleted', 'project', id, { title: current.title });
-        return json(res, 200, { ok: true });
-      }
-      const body = await readObjectBody(req);
-      if (!validateProjectPayload(body, { partial: true, recordId: id })) return json(res, 400, { error: 'Project update contains unsupported or invalid fields.' });
-      const updated = normalizeProjectUpdate(body, current);
-      if (body.slug !== undefined) {
-        if (!isValidContentSlug(updated.slug)) return json(res, 400, { error: 'Enter a valid project URL slug.' });
-        if ((await listRecords('projects')).some(p => p.id !== id && p.slug === updated.slug)) return json(res, 409, { error: 'This project URL already exists.' });
-      }
-      if (body.slug !== undefined) {
-        const saved = await updateRecordIfUnique('projects', updated);
-        if (!saved.updated) return json(res, 409, { error: 'This project URL already exists.' });
-      } else {
-        await putRecord('projects', updated);
-      }
-      await logActivity(user, 'updated', 'project', id, { title: updated.title, status: updated.status });
-      return json(res, 200, { project: updated });
-    }
-    if (pathname === '/api/admin/blogs' && method === 'GET') {
-      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const blogs = await listRecords('blogs'); return json(res, 200, { blogs });
-    }
-    if (pathname === '/api/admin/blogs' && method === 'POST') {
-      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const body = await readObjectBody(req);
-      if (!validateBlogPayload(body)) return json(res, 400, { error: 'Blog fields or nested SEO metadata contain unsupported or invalid values.' });
-      const title = clean(body.title, 220); const slug = safeSlug(body.slug || title);
-      if (!title || !isValidContentSlug(slug)) return json(res, 400, { error: 'Enter a blog title and a valid URL slug.' });
-      if ((await listRecords('blogs')).some(b => b.slug === slug)) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
-      const status = ['draft','published','scheduled'].includes(body.status) ? body.status : 'draft';
-      const blog = createBlogRecord({ body, title, slug, status, defaultAuthor: user.name });
-      const blogCreate = await createRecordIfUnique('blogs', blog);
-      if (!blogCreate.created) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
-      await logActivity(user, 'created', 'blog', blog.id, { title }); return json(res, 201, { blog });
-    }
-    const blogMatch = pathname.match(/^\/api\/admin\/blogs\/([^/]+)$/);
-    if (blogMatch && ['PATCH','DELETE'].includes(method)) {
-      if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const id = parseRecordId(blogMatch[1]); if (!id) return json(res, 400, { error: 'Invalid blog ID.' }); const current = await getRecord('blogs', id); if (!current) return json(res, 404, { error: 'Blog not found.' });
-      if (method === 'DELETE') { await deleteRecord('blogs', id); await logActivity(user, 'deleted', 'blog', id, { title: current.title }); return json(res, 200, { ok: true }); }
-      const body = await readObjectBody(req);
-      if (!validateBlogPayload(body, { partial: true, recordId: id })) return json(res, 400, { error: 'Blog update contains unsupported or invalid fields.' });
-      const updated = normalizeBlogUpdate(body, current);
-      if (body.slug !== undefined && (!isValidContentSlug(updated.slug) || (await listRecords('blogs')).some(b => b.id !== id && b.slug === updated.slug))) {
-        return json(res, 409, { error: 'This blog URL already exists or is invalid.' });
-      }
-      if (body.slug !== undefined) {
-        const saved = await updateRecordIfUnique('blogs', updated);
-        if (!saved.updated) return json(res, 409, { error: 'This blog URL already exists or is invalid.' });
-      } else {
-        await putRecord('blogs', updated);
-      }
-      await logActivity(user, 'updated', 'blog', id, { status: updated.status }); return json(res,200,{blog:updated});
-    }
-    if (pathname === '/api/admin/categories' && method === 'GET') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'}); return json(res,200,{categories:await listRecords('categories')});
-    }
-    if (pathname === '/api/admin/categories' && method === 'POST') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readObjectBody(req); if (!validateCategoryPayload(body)) return json(res,400,{error:'Enter a valid category name and optional slug.'}); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name || !isValidContentSlug(slug)) return json(res,400,{error:'Enter a category name and a valid URL slug.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); const categoryCreate=await createRecordIfUnique('categories',category); if(!categoryCreate.created) return json(res,409,{error:'Category already exists.'}); await logActivity(user,'created','category',category.id); return json(res,201,{category});
-    }
-    if (pathname === '/api/admin/seo' && method === 'GET') {
-      if (!canContent) return json(res,403,{error:'SEO management permission required.'}); return json(res,200,{pages:await listRecords('seo')});
-    }
-    if (pathname === '/api/admin/seo' && method === 'PUT') {
-      if (!canContent) return json(res,403,{error:'SEO management permission required.'}); const body=await readObjectBody(req); if (!validateSeoPayload(body)) return json(res,400,{error:'SEO fields, canonical URL, robots directive or social image are invalid.'}); const pagePath=clean(body.path,300); if(!isValidSeoPath(pagePath)) return json(res,400,{error:'Enter a valid site-relative page path without query strings or fragments.'});
-      const record=seoDomain({ body, pagePath, updatedBy: user.email });
-      await putRecord('seo',record); await logActivity(user,'updated','seo',pagePath); return json(res,200,{seo:record});
-    }
+    if (await contentApiController.handleAdmin({ method, pathname, req, res, user, canContent })) return;
     if (pathname === '/api/admin/users' && method === 'GET') {
       if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const users=await listRecords('users'); return json(res,200,{users:users.map(safeUser)});
     }
