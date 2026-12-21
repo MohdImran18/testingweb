@@ -61,7 +61,7 @@ test('catch-all route reads legacy pages from the public original directory safe
 
 test('all project case studies preserve the enquiry form and project media section', () => {
   const pages = htmlFiles(ORIGINAL_DIR).filter((name) => name.startsWith('project-'));
-  assert.equal(pages.length, 9, 'expected all nine project case-study pages');
+  assert.equal(pages.length, 10, 'expected all ten project case-study pages');
 
   for (const page of pages) {
     const html = fs.readFileSync(path.join(ORIGINAL_DIR, page), 'utf8');
