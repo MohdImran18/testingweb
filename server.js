@@ -125,7 +125,7 @@ function readBody(req, maxBytes = MAX_BODY) {
   return readJsonBody(req, maxBytes);
 }
 async function readObjectBody(req, maxBytes = MAX_BODY) {
-  const body = await readObjectBody(req, maxBytes);
+  const body = await readBody(req, maxBytes);
   if (!isPlainObject(body)) {
     const error = new Error('Request body must be a JSON object.');
     error.statusCode = 400;
