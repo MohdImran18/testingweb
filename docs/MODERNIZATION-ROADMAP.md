@@ -1,0 +1,101 @@
+# Clearbot Website Modernization Roadmap
+
+Target repository: `MohdImran18/testingweb`  
+Baseline: `main` branch and the supplied `testingweb-main` source ZIP.  
+Reference plan: the 2026-12-17 Clearbot website modernization issue snapshot (#8–#33). That snapshot names a different repository (`clearbothk/website`), so its issue numbers are used here as work-package references, not assumed to be issues in this repository.
+
+## Executive status
+
+- [x] Create an isolated modernization branch.
+- [x] Review the supplied source tree and compare the legacy HTML/assets.
+- [ ] Establish and record a reproducible baseline for tests, type-check and production build.
+- [ ] Complete modernization work packages below.
+- [ ] Deploy only after data, SEO, admin and rollback checks pass.
+
+## First audit findings — work package #9
+
+| Finding | Evidence from supplied source ZIP | Safe next action |
+|---|---|---|
+| Duplicate root HTML copies | 36 root-level HTML files; all 36 differ byte-for-byte from their `public/original/` counterparts | Compare content and port any newer root-only content before deleting anything |
+| Duplicate root assets | 13 files in root `assets/`; all 13 match `public/assets/` byte-for-byte | Confirm no scripts/build tools reference root `assets/`, then remove in a separate cleanup commit |
+| Unused parser dependency | `html-react-parser` appears in package metadata/lockfile but no application import was found | Remove only after clean install, tests, type-check and build |
+| Assessment CTA | `components/AssessmentCTA.tsx` has no source references in the supplied snapshot; `app/assessment/` exists | Product-owner decision required for the assessment route; do not remove the route implicitly |
+| One-off patch script | `patch-product-video.js` exists and is not referenced by package scripts | Verify no external deployment use, then archive or remove |
+| Staging-host links | Five hard-coded `testingweb-fj6e.onrender.com` references found in `public/original/index.html` | Replace with relative/canonical paths and test links |
+| Stale sitemap candidate | Root `sitemap.xml` exists while the app also has a sitemap route | Verify generated sitemap output before removing the root file |
+| Fragmented docs | `README.txt`, `README-LOCAL.md`, `README-ADMIN.md`, `SECURITY-AND-OPERATIONS.md`, historical notes | Consolidate after target architecture and deployment choices are confirmed |
+
+**Important:** Work package #9 is audited but not yet safe to mark complete. The 36 HTML pairs are not identical, so deleting the root copies now could lose content. The source ZIP is a snapshot; re-run this inventory against the latest branch before applying deletions.
+
+## Pending work list
+
+### A. Safety and engineering foundations
+
+- [ ] **#9 — Cleanup and deduplication:** reconcile all 36 root/public HTML pairs; confirm asset references; resolve assessment route; remove only verified dead files/dependencies; remove staging-host references; archive historical notes.
+- [ ] **#10 — Code standards:** add ESLint flat config, Prettier, lint/format scripts and CI gates; tighten TypeScript target/options; document target folder structure and server-only boundaries.
+- [ ] **#11 — Runtime/dependencies:** align Node/tooling pins and package metadata; review open Dependabot PRs individually; avoid major upgrades without compatibility tests.
+- [ ] **#12 — Regression safety net:** create URL inventory, Playwright E2E, internal-link crawler, desktop/mobile visual baselines, SEO snapshots, enquiry/admin flows and API contract tests.
+- [ ] **#33 — Contributor documentation:** consolidate README, architecture, database, deployment, contribution and AI-agent guidance after architecture decisions settle.
+
+### B. Cloudflare and backend foundation
+
+- [ ] **#13 — D1 schema:** define normalized schema with Drizzle, migrations, local seed workflow and database documentation.
+- [ ] **#14 — Workers scaffolding:** configure OpenNext, Wrangler, preview/production environments, bindings, cache and generated Cloudflare types.
+- [ ] **#15 — API/service refactor:** move the separate Node HTTP API into thin Next.js route handlers and typed services while preserving API contracts.
+- [ ] **#16 — D1 repositories:** replace PostgreSQL/JSON persistence with D1 repositories and integration tests; remove old storage only after parity.
+- [ ] **#17 — R2 media:** migrate binary uploads to R2 while preserving existing media IDs and public URLs.
+- [ ] **#18 — Workers-compatible services:** replace/adapter email, rate limiting, bot protection, password/session crypto and CSRF protections; preserve existing admin password verification.
+
+### C. Frontend and content migration
+
+- [ ] **#19 — Admin routing:** split the admin SPA into feature routes without changing roles, permissions or API behavior.
+- [ ] **#20 — Design system:** shared marketing layout, design tokens, navigation, footer and reusable components.
+- [ ] **#21 — Image pipeline:** replace inline base64/DOM-index image management with stable named image slots and optimized media handling.
+- [ ] **#22 — Typed content model:** define typed page, product, service, project and blog/post schemas plus content source-of-truth.
+- [ ] **#23 — Home page:** rebuild as native React components and verify content, interactions and SEO against baseline.
+- [ ] **#24 — About/contact/deployment pages:** migrate native routes and enquiry form with validation and spam protection.
+- [ ] **#25 — Product pages:** migrate Alligator Neo, Class 1/2/3 and product listing.
+- [ ] **#26 — Services:** migrate service listing and four service detail pages.
+- [ ] **#27 — Projects:** migrate listing and ten case-study pages using a shared dynamic template.
+- [ ] **#28 — Blog/news:** unify static and CMS posts, server-render listings, pagination/categories, redirects, RSS and Article JSON-LD.
+- [ ] **#29 — Remove legacy renderer:** delete catch-all HTML rendering only after all page migrations; implement static/ISR/dynamic rendering, metadata, sitemap, redirects and CSP.
+
+### D. Data migration, delivery and cutover
+
+- [ ] **#30 — Production data migration:** dry-run export/import from Render PostgreSQL to D1/R2; verify row counts, deep samples, media URLs and admin login; prepare rollback runbook.
+- [ ] **#31 — CI/CD:** add Cloudflare preview deployments, production approval gate, migrations/secrets handling, required checks and observability.
+- [ ] **#32 — Production cutover:** attach domains, execute verified migration, smoke-test forms/admin/media, monitor for seven days, archive final backup, then decommission Render.
+
+## Recommended execution order
+
+1. #9 audit/reconciliation (in progress), then #12 regression baseline and #10 standards.
+2. #11 dependency/runtime alignment and #13 D1 schema.
+3. #14 Workers scaffolding, then #15 API/service layer.
+4. #16 D1 repositories, #17 R2 and #18 Workers-compatible services.
+5. #19–#22 admin/design/content foundations.
+6. #23–#28 page migrations in small, independently testable PRs.
+7. #29 remove legacy rendering.
+8. #30 data migration, #31 CI/CD and #32 production cutover.
+9. #33 final documentation refresh after the target architecture is live.
+
+## Release gates
+
+A work package is not complete until applicable checks pass:
+
+- `npm ci`
+- `npm run check:server`
+- `npx tsc --noEmit`
+- `npm test`
+- `npm run build`
+- `npm run test:e2e` once introduced
+- Public URL, redirect, SEO and internal-link checks
+- Admin authentication/authorization and enquiry workflow checks
+- Data/media migration verification and tested rollback before production cutover
+
+## Safety rules
+
+- One modernization work package per PR where practical.
+- Never delete legacy HTML, media, PostgreSQL or Render resources before parity and rollback are proven.
+- Preserve public URLs, canonical URLs, API response contracts, admin roles/permissions and existing password hashes.
+- Never commit credentials, tokens, production data or secrets.
+- Keep the production branch deployable; use preview environments for migration validation.
