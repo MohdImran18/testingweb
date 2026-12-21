@@ -54,7 +54,7 @@ A second audit was run against the current working branch, not just the uploaded
 ### A. Safety and engineering foundations
 
 - [ ] **#9 — Cleanup and deduplication:** reconcile all 36 root/public HTML pairs; confirm asset references; resolve assessment route; remove only verified dead files/dependencies; remove staging-host references; archive historical notes.
-- [ ] **#10 — Code standards:** add ESLint flat config, Prettier, lint/format scripts and CI gates; tighten TypeScript target/options; document target folder structure and server-only boundaries.
+- [ ] **#10 — Code standards:** initial `.editorconfig`, Prettier settings/ignore rules and `docs/CODE-STANDARDS.md` added. ESLint, Prettier dependency/lockfile installation, lint/format scripts, CI gates and TypeScript option review remain pending.
 - [ ] **#11 — Runtime/dependencies:** align Node/tooling pins and package metadata; review open Dependabot PRs individually; avoid major upgrades without compatibility tests.
 - [ ] **#12 — Regression safety net:** create URL inventory, Playwright E2E, internal-link crawler, desktop/mobile visual baselines, SEO snapshots, enquiry/admin flows and API contract tests.
 - [ ] **#33 — Contributor documentation:** consolidate README, architecture, database, deployment, contribution and AI-agent guidance after architecture decisions settle.
@@ -161,3 +161,15 @@ Detailed findings: [Asset and SEO route audit](./ASSET-AND-SEO-ROUTE-AUDIT.md).
 - [x] Add regression tests for local asset existence, stylesheet retention and sitemap/robots source contracts.
 - [ ] Verify generated `/sitemap.xml` and `/robots.txt` from a preview deployment.
 - [ ] Verify live browser network requests and desktop/mobile rendering after a safe preview URL is available.
+
+
+### Code standards foundation — 2026-12-21
+
+- [x] Add shared editor settings through `.editorconfig`.
+- [x] Add Prettier configuration and ignore rules without mass-formatting legacy HTML/assets.
+- [x] Document TypeScript, Next.js, backend/security and change-hygiene conventions in [CODE-STANDARDS.md](./CODE-STANDARDS.md).
+- [ ] Add ESLint and Prettier dependencies with a consistent lockfile update.
+- [ ] Add lint/format scripts and CI gates, then validate the complete workflow.
+- [ ] Review TypeScript target/options and server-only boundaries before tightening compiler behavior.
+
+This is a documentation/editor-config foundation only; linting and formatting are not yet enforced by CI.
