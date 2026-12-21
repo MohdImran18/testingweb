@@ -379,3 +379,13 @@ This is a mapping-only extraction; API routes and response contracts remain in `
 - [x] Correct the blog publishing test's deterministic clock expectation after its earlier failure; application timestamp behavior is unchanged.
 
 These are mapping-only extractions. Existing API routes and response contracts remain in `server.js`.
+
+
+### Admin API access-policy consolidation — 2026-12-21
+
+- [x] Centralize the existing `super_admin`, `sales` and `marketing` capability mapping in `server/admin-access.js`.
+- [x] Preserve the existing capability matrix: sales = leads; marketing = content; super_admin = both plus super-admin-only operations.
+- [x] Unknown/malformed roles fail closed and returned capability maps are immutable.
+- [x] Add role-matrix and immutability regression tests; include module syntax validation.
+
+This consolidates the existing policy without broadening permissions or changing route behavior. Route-level authorization remains enforced in `server.js` and the site-image controller; this is not a full penetration test or deployment sign-off.
