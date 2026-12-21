@@ -1,7 +1,7 @@
 'use strict';
 
 const encoder = new TextEncoder();
-function bytesToBase64Url(bytes) { let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte); return btoa(binary).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }
+function bytesToBase64Url(bytes) { let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte); return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_'); }
 function base64UrlToBytes(value) { const normalized = String(value).replace(/-/g, '+').replace(/_/g, '/'); const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4); return Uint8Array.from(atob(padded), character => character.charCodeAt(0)); }
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>\"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[character]); }
 
