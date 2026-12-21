@@ -444,3 +444,14 @@ The existing login throttle is retained rather than duplicated. The in-memory li
 - [x] Add tests for session-version claims, invalidated sessions, inactive users and role enforcement.
 
 Existing signed tokens without the new session-version claim are rejected after this change, requiring admins to sign in again. No production users or records were changed.
+
+
+### Admin dashboard and settings role isolation — Package #31
+
+- [x] Fetch lead records for dashboard summaries only for roles with lead access.
+- [x] Hide lead totals, status counts and recent enquiry data from Marketing users.
+- [x] Fetch blog records for dashboard summaries only for roles with content access.
+- [x] Hide blog metrics from Sales users.
+- [x] Restrict system settings API and Settings navigation to Super Admin.
+- [x] Add regression tests for role-scoped dashboard metrics.
+
