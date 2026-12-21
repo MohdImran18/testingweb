@@ -82,9 +82,25 @@ test('generated migration SQL executes and passes in-memory SQLite integrity ver
   const exportPath = path.join(tempDir, 'staging.sql');
 
   try {
+    const crypto = require('node:crypto');
+    const { promisify } = require('node:util');
+    const scrypt = promisify(crypto.scrypt);
+    const passwordHash = 'scrypt$test-salt
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+ + (await scrypt('fixture-password', 'test-salt', 64)).toString('hex');
+    const admin = user('admin-1', 'owner@example.test', passwordHash);
     const records = [
-      user('admin-1', 'owner@example.test'),
-      { id: 'lead-1', collection: 'leads', data: { id: 'lead-1', company: "O'Brien Ltd" }, created_at: '2026-12-20T10:00:00Z' },
+      admin,
+      { id: 'lead-1', collection: 'leads', data: { id: 'lead-1', fullName: 'Fixture Lead', company: "O'Brien Ltd" }, created_at: '2026-12-20T10:00:00Z' },
+      { id: 'blog-1', collection: 'blogs', data: { id: 'blog-1', slug: 'fixture-blog', title: 'Fixture Blog', status: 'published' }, created_at: '2026-12-20T10:00:00Z' },
+      { id: 'project-1', collection: 'projects', data: { id: 'project-1', slug: 'fixture-project', title: 'Fixture Project' }, created_at: '2026-12-20T10:00:00Z' },
+      { id: 'category-1', collection: 'categories', data: { id: 'category-1', slug: 'fixture-category', name: 'Fixture' }, created_at: '2026-12-20T10:00:00Z' },
+      { id: 'seo-1', collection: 'seo', data: { id: 'seo-1', pagePath: '/fixture' }, created_at: '2026-12-20T10:00:00Z' },
+      { id: 'image-1', collection: 'siteImages', data: { id: 'image-1', slotKey: 'homepage.hero' }, created_at: '2026-12-20T10:00:00Z' },
+      { id: 'activity-1', collection: 'activity', data: { id: 'activity-1', action: 'fixture', entity: 'test' }, created_at: '2026-12-20T10:00:00Z' },
       { id: 'legacy-1', collection: 'custom-settings', data: { id: 'legacy-1', flag: true }, created_at: '2026-12-20T10:00:00Z' },
     ];
     const media = [{ id: 'media-1', filename: 'hero.png', mime_type: 'image/png', size_bytes: 512, created_at: '2026-12-20T10:00:00Z' }];
@@ -92,15 +108,32 @@ test('generated migration SQL executes and passes in-memory SQLite integrity ver
 
     const report = verifySqlExport(exportPath);
     assert.deepEqual(report, {
-      stagingRecords: 3,
+      stagingRecords: 9,
       mediaMetadataRows: 1,
       adminUsers: 1,
+      typedRows: {
+        admin_users: 1, leads: 1, blogs: 1, projects: 1,
+        categories: 1, seo_pages: 1, site_images: 1, admin_activity: 1,
+      },
       compatibleScryptHashes: 1,
       invalidJsonRows: 0,
       invalidAdminPayloads: 0,
       duplicateAdminEmails: 0,
       verified: true,
     });
+
+    const { createAuthService } = require('../server/auth.js');
+    const auth = createAuthService({
+      crypto,
+      scrypt: (password, salt, length) => scrypt(password, salt, length),
+      SESSION_TTL: 3600000,
+      sessionSecret: 'fixture-session-secret-that-is-not-used-for-production',
+      json() {},
+      async getRecord() { return null; },
+      async putRecord() {},
+    });
+    assert.equal(await auth.verifyPassword('fixture-password', passwordHash), true);
+    assert.equal(await auth.verifyPassword('wrong-password', passwordHash), false);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
