@@ -69,3 +69,36 @@ test('cookie parser tolerates malformed escapes without breaking valid cookies',
   assert.equal(parsed.other, '%E0%A4%A');
   assert.equal(parsed.cb_admin_session, 'abc.def');
 });
+
+test('session token carries a non-negative session version', () => {
+  const { auth } = makeAuth();
+  const token = auth.signSession('admin-123', 4);
+  assert.deepEqual(auth.verifySessionDetails(token), {
+    userId: 'admin-123',
+    sessionVersion: 4,
+    exp: auth.verifySessionDetails(token).exp
+  });
+  assert.equal(auth.verifySession('admin-123.invalid'), null);
+});
+
+test('requireUser rejects sessions invalidated by password or account changes', async () => {
+  const { auth, records, responses } = makeAuth();
+  records.set('admin-123', { id: 'admin-123', active: true, role: 'super_admin', sessionVersion: 2 });
+  const req = { headers: { cookie: `cb_admin_session=${encodeURIComponent(auth.signSession('admin-123', 2))}` } };
+  const res = { };
+  assert.equal((await auth.requireUser(req, res)).id, 'admin-123');
+  records.get('admin-123').sessionVersion = 3;
+  assert.equal(await auth.requireUser(req, res), null);
+  assert.equal(responses.at(-1).status, 401);
+});
+
+test('requireUser rejects inactive users and enforces current roles', async () => {
+  const { auth, records, responses } = makeAuth();
+  records.set('admin-123', { id: 'admin-123', active: false, role: 'sales', sessionVersion: 0 });
+  const req = { headers: { cookie: `cb_admin_session=${encodeURIComponent(auth.signSession('admin-123', 0))}` } };
+  assert.equal(await auth.requireUser(req, {}, ['sales']), null);
+  assert.equal(responses.at(-1).status, 401);
+  records.get('admin-123').active = true;
+  assert.equal(await auth.requireUser(req, {}, ['super_admin']), null);
+  assert.equal(responses.at(-1).status, 403);
+});
