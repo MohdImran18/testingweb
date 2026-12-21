@@ -13,7 +13,7 @@ test('dashboard summary preserves totals, status counts and UTC today count', ()
     { id: '3', createdAt: '2026-12-20T23:59:59.000Z' },
   ];
   const blogs = [{ status: 'published' }, { status: 'draft' }, { status: 'published' }, { status: 'scheduled' }];
-  assert.deepEqual(buildDashboardSummary({ leads, blogs, canLeads: true, now: fixedNow }), {
+  assert.deepEqual(buildDashboardSummary({ leads, blogs, canLeads: true, canContent: true, now: fixedNow }), {
     totalLeads: 3,
     newToday: 2,
     statuses: { new: 2, qualified: 1 },
