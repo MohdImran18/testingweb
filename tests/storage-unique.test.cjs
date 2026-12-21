@@ -64,3 +64,50 @@ test('PostgreSQL path locks a slug inside a transaction before checking and inse
     'RELEASE'
   ]);
 });
+
+test('JSON storage rejects a slug update that conflicts with another record', async () => {
+  const { storage, read } = jsonStoreHarness({ blogs: [
+    { id: 'one', slug: 'first-post' },
+    { id: 'two', slug: 'second-post' }
+  ] });
+  const result = await storage.updateRecordIfUnique('blogs', { id: 'one', slug: 'second-post', title: 'Changed' });
+  assert.deepEqual(result, { updated: false, record: null });
+  assert.equal(read().blogs.find(item => item.id === 'one').slug, 'first-post');
+});
+
+test('JSON storage allows a record to retain its own slug while updating other fields', async () => {
+  const { storage, read } = jsonStoreHarness({ projects: [{ id: 'one', slug: 'river-cleanup', title: 'Old' }] });
+  const updated = { id: 'one', slug: 'river-cleanup', title: 'New' };
+  const result = await storage.updateRecordIfUnique('projects', updated);
+  assert.equal(result.updated, true);
+  assert.equal(read().projects[0].title, 'New');
+});
+
+test('PostgreSQL slug update locks the target slug and excludes the current record', async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (sql.startsWith('SELECT 1 FROM admin_records')) return { rowCount: 0, rows: [] };
+      if (sql.startsWith('UPDATE admin_records')) return { rowCount: 1, rows: [{ id: 'one' }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() { calls.push({ sql: 'RELEASE' }); }
+  };
+  const storage = createStorage({
+    fs: {}, crypto: {}, pool: { connect: async () => client }, useDatabase: true,
+    paths: { ENQUIRIES_FILE: '/unused/enquiries.json', STORE_FILE: '/unused/admin-store.json' },
+    clean: value => String(value ?? '').trim(), readJsonFile: () => [], hashPassword: async () => 'hash'
+  });
+  const record = { id: 'one', slug: 'new-slug' };
+  const result = await storage.updateRecordIfUnique('blogs', record);
+  assert.equal(result.updated, true);
+  assert.deepEqual(calls.map(call => call.sql), [
+    'BEGIN',
+    'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+    'SELECT 1 FROM admin_records WHERE collection=$1 AND data->>$2=$3 AND id<>$4 LIMIT 1',
+    'UPDATE admin_records SET data=$3::jsonb, updated_at=NOW() WHERE collection=$1 AND id=$2 RETURNING id',
+    'COMMIT',
+    'RELEASE'
+  ]);
+});
