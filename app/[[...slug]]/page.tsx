@@ -25,11 +25,11 @@ async function getPage(file: string) {
     const head = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] || '';
     const rawBody = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] || '';
     const styles = [...head.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]);
-    const links = [...head.matchAll(/<link\\b([^>]*)>/gi)]
+    const links = [...head.matchAll(/<link\b([^>]*)>/gi)]
       .map((match) => {
         const attributes = match[1];
-        const href = attributes.match(/\\bhref=[\"']([^\"']+)[\"']/i)?.[1];
-        const rel = attributes.match(/\\brel=[\"']([^\"']+)[\"']/i)?.[1]?.toLowerCase().split(/\\s+/) || [];
+        const href = attributes.match(/\bhref=["']([^"']+)["']/i)?.[1];
+        const rel = attributes.match(/\brel=["']([^"']+)["']/i)?.[1]?.toLowerCase().split(/\s+/) || [];
         return href && rel.includes('stylesheet') && !/^(?:data:|javascript:)/i.test(href) ? href : null;
       })
       .filter((href): href is string => typeof href === 'string');
