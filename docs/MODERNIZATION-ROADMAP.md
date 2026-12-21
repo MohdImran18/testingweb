@@ -358,3 +358,13 @@ This extraction changes no API routes or response contracts and does not move pe
 - [x] Add deterministic tests for create/update mapping, protected metadata and invalid dependency setup; add module syntax validation.
 
 This is a mapping-only extraction. Project API routes and response contracts remain in `server.js`; full CI is required before merge or deployment.
+
+
+### Admin blogs domain mapping extraction — 2026-12-21
+
+- [x] Extract blog creation and update field mapping into `server/blog-domain.js` with injected content sanitization, URL, ID and clock helpers.
+- [x] Preserve excerpt/content/image/category/tag/author/SEO fields, allowed status values and publication timestamp behavior.
+- [x] Keep permission checks, title/slug validation, duplicate checks, persistence, deletion and activity logging in `server.js`.
+- [x] Add deterministic tests for creation, content sanitization, metadata protection, tags, statuses and publication timestamps; add module syntax validation.
+
+This is a mapping-only extraction; API routes and response contracts remain in `server.js`. The sanitizer remains the existing application helper and its security properties are not expanded by this refactor.
