@@ -208,7 +208,7 @@ async function handleApi(req, res, url) {
         releaseRateLimit('login-ip', ip, 15 * 60 * 1000),
         releaseRateLimit('login-identity', `${email}:${ip}`, 15 * 60 * 1000),
       ]);
-      setSessionCookie(res, signSession(user.id));
+      setSessionCookie(res, signSession(user.id, Number.isSafeInteger(user.sessionVersion) ? user.sessionVersion : 0));
       await logActivity(user, 'login', 'auth', user.id);
       return json(res, 200, { user: safeUser(user) });
     } catch (error) { return json(res, 500, { error: error.message || 'Unable to sign in.' }); }
@@ -607,12 +607,12 @@ async function handleApi(req, res, url) {
       if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const body=await readBody(req); const email=clean(body.email,254).toLowerCase(); const name=clean(body.name,140); const password=String(body.password||''); const role=['super_admin','sales','marketing'].includes(body.role)?body.role:'sales';
       if(!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<12) return json(res,400,{error:'Enter a name, valid email and password of at least 12 characters.'});
       if(await findUserByEmail(email)) return json(res,409,{error:'A user with this email already exists.'});
-      const newUser={id:crypto.randomUUID(),email,name,role,active:true,passwordHash:await hashPassword(password),createdAt:new Date().toISOString()}; await putRecord('users',newUser); await logActivity(user,'created','user',newUser.id,{email,role}); return json(res,201,{user:safeUser(newUser)});
+      const newUser={id:crypto.randomUUID(),email,name,role,active:true,sessionVersion:0,passwordHash:await hashPassword(password),createdAt:new Date().toISOString()}; await putRecord('users',newUser); await logActivity(user,'created','user',newUser.id,{email,role}); return json(res,201,{user:safeUser(newUser)});
     }
     const userMatch=pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
     if(userMatch && method==='PATCH') {
       if(!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const id=decodeURIComponent(userMatch[1]); const existing=await getRecord('users',id); if(!existing) return json(res,404,{error:'User not found.'}); const body=await readBody(req); if(id===user.id && body.active===false) return json(res,400,{error:'You cannot disable your own account.'}); const updated={...existing};
-      if(body.name!==undefined) updated.name=clean(body.name,140); if(body.active!==undefined) updated.active=Boolean(body.active); if(['super_admin','sales','marketing'].includes(body.role)) updated.role=body.role; if(body.password){if(String(body.password).length<12) return json(res,400,{error:'Password must be at least 12 characters.'}); updated.passwordHash=await hashPassword(body.password);} await putRecord('users',updated); await logActivity(user,'updated','user',id); return json(res,200,{user:safeUser(updated)});
+      if(body.name!==undefined) updated.name=clean(body.name,140); const securityChanged=(body.active!==undefined && Boolean(body.active)!==Boolean(existing.active)) || Boolean(body.password); if(body.active!==undefined) updated.active=Boolean(body.active); if(['super_admin','sales','marketing'].includes(body.role)) updated.role=body.role; if(body.password){if(String(body.password).length<12) return json(res,400,{error:'Password must be at least 12 characters.'}); updated.passwordHash=await hashPassword(body.password);} if(securityChanged) updated.sessionVersion=(Number.isSafeInteger(existing.sessionVersion)&&existing.sessionVersion>=0?existing.sessionVersion:0)+1; await putRecord('users',updated); await logActivity(user,'updated','user',id); return json(res,200,{user:safeUser(updated)});
     }
     if (method === 'GET' && pathname === '/api/admin/activity') {
       if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); return json(res,200,{activity:(await listRecords('activity')).slice(0,100)});
@@ -655,7 +655,7 @@ const storageReady = initStorage().then(async () => {
     if (String(process.env.ADMIN_PASSWORD).length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters.');
     const existing = await findUserByEmail(process.env.ADMIN_EMAIL.toLowerCase());
     if (!existing) {
-      const user={id:crypto.randomUUID(),email:process.env.ADMIN_EMAIL.toLowerCase(),name:process.env.ADMIN_NAME||'Clearbot Super Admin',role:'super_admin',active:true,passwordHash:await hashPassword(process.env.ADMIN_PASSWORD),createdAt:new Date().toISOString()};
+      const user={id:crypto.randomUUID(),email:process.env.ADMIN_EMAIL.toLowerCase(),name:process.env.ADMIN_NAME||'Clearbot Super Admin',role:'super_admin',active:true,sessionVersion:0,passwordHash:await hashPassword(process.env.ADMIN_PASSWORD),createdAt:new Date().toISOString()};
       await putRecord('users',user); console.log(`Initial local super admin created for ${user.email}`);
     }
   }
