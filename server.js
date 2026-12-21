@@ -11,6 +11,8 @@ const sanitizeBlogHtml = require('./lib/blog-sanitizer.cjs');
 const { getClientIp, createMemoryRateLimiter, makeRateLimitKey } = require('./lib/request-guard.cjs');
 const { mediaSignatureMatches } = require('./lib/media-signature.cjs');
 const { parseMediaDataUrl, isSupportedMediaType } = require('./lib/media-upload-policy.cjs');
+const { createJsonBodyReader } = require('./lib/json-body-reader.cjs');
+const readJsonBody = createJsonBodyReader();
 const { createStorage } = require('./server/storage');
 const { createAuthService } = require('./server/auth');
 const { createEmailService } = require('./server/email');
@@ -109,21 +111,7 @@ function safeContentUrl(value) {
   return '';
 }
 function readBody(req, maxBytes = MAX_BODY) {
-  return new Promise((resolve, reject) => {
-    let body = ''; let failed = false;
-    req.on('data', chunk => {
-      if (failed) return;
-      body += chunk;
-      if (Buffer.byteLength(body) > maxBytes) {
-        failed = true; reject(new Error('Request body too large')); req.resume();
-      }
-    });
-    req.on('end', () => {
-      if (failed) return;
-      try { resolve(JSON.parse(body || '{}')); } catch { reject(new Error('Invalid JSON body')); }
-    });
-    req.on('error', reject);
-  });
+  return readJsonBody(req, maxBytes);
 }
 function readJsonFile(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
