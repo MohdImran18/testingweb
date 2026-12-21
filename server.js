@@ -10,6 +10,7 @@ try { ({ Pool } = require('pg')); } catch { /* pg is installed by package.json *
 const sanitizeBlogHtml = require('./lib/blog-sanitizer.cjs');
 const { getClientIp, createMemoryRateLimiter, makeRateLimitKey } = require('./lib/request-guard.cjs');
 const { mediaSignatureMatches } = require('./lib/media-signature.cjs');
+const { parseMediaDataUrl, isSupportedMediaType } = require('./lib/media-upload-policy.cjs');
 const { createStorage } = require('./server/storage');
 const { createAuthService } = require('./server/auth');
 const { createEmailService } = require('./server/email');
@@ -278,13 +279,20 @@ async function handleApi(req, res, url) {
     if (useDatabase) {
       const { rows } = await pool.query('SELECT filename,mime_type,data FROM admin_media WHERE id=$1', [id]);
       if (!rows[0]) return json(res, 404, { error: 'Image not found.' });
-      res.writeHead(200, { 'Content-Type': rows[0].mime_type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
-      return res.end(rows[0].data);
+      const buffer = Buffer.isBuffer(rows[0].data) ? rows[0].data : Buffer.from(rows[0].data || '');
+      if (!isSupportedMediaType(rows[0].mime_type) || !mediaSignatureMatches(buffer, rows[0].mime_type)) {
+        return json(res, 415, { error: 'Stored media type or content is not supported.' });
+      }
+      res.writeHead(200, { 'Content-Type': rows[0].mime_type, 'Content-Disposition': 'inline; filename="media"', 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(buffer);
     }
     const media = await getRecord('media', id);
     if (!media) return json(res, 404, { error: 'Image not found.' });
-    const buffer = Buffer.from(media.data, 'base64');
-    res.writeHead(200, { 'Content-Type': media.mimeType, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+    const buffer = Buffer.from(media.data || '', 'base64');
+    if (!isSupportedMediaType(media.mimeType) || !mediaSignatureMatches(buffer, media.mimeType)) {
+      return json(res, 415, { error: 'Stored media type or content is not supported.' });
+    }
+    res.writeHead(200, { 'Content-Type': media.mimeType, 'Content-Disposition': 'inline; filename="media"', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
     return res.end(buffer);
   }
 
@@ -624,17 +632,13 @@ async function handleApi(req, res, url) {
     if (method === 'POST' && pathname === '/api/admin/uploads') {
       if (!canContent) return json(res,403,{error:'Content management permission required.'});
       const body = await readBody(req, 42 * 1024 * 1024);
-      const match = String(body.dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp|gif)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/=]+)$/);
-      if (!match) return json(res,400,{error:'Supported formats: JPG, PNG, WEBP, GIF, MP4, WebM or MOV.'});
-      const buffer = Buffer.from(match[2],'base64');
-      if (!mediaSignatureMatches(buffer, match[1])) return json(res,415,{error:'The uploaded file content does not match its declared media type.'});
-      const isVideo = match[1].startsWith('video/');
-      const maxSize = isVideo ? 30 * 1024 * 1024 : 5 * 1024 * 1024;
-      if (buffer.length > maxSize) return json(res,413,{error:isVideo ? 'Video must be 30 MB or smaller.' : 'Image must be 5 MB or smaller.'});
+      const parsedMedia = parseMediaDataUrl(body.dataUrl);
+      if (!parsedMedia.ok) return json(res, parsedMedia.status, { error: parsedMedia.error });
+      const { buffer, mimeType, isVideo } = parsedMedia;
       const id = crypto.randomUUID();
       const filename = clean(body.filename,160) || (isVideo ? 'product-video' : 'blog-image');
-      if (useDatabase) await pool.query('INSERT INTO admin_media(id,filename,mime_type,data) VALUES($1,$2,$3,$4)',[id,filename,match[1],buffer]);
-      else await putRecord('media',{id,filename,mimeType:match[1],data:buffer.toString('base64'),createdAt:new Date().toISOString()});
+      if (useDatabase) await pool.query('INSERT INTO admin_media(id,filename,mime_type,data) VALUES($1,$2,$3,$4)',[id,filename,mimeType,buffer]);
+      else await putRecord('media',{id,filename,mimeType,data:buffer.toString('base64'),createdAt:new Date().toISOString()});
       return json(res,201,{url:`/api/uploads/${id}`,id});
     }
     return json(res,404,{error:'Admin API route not found.'});
