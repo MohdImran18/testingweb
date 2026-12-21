@@ -74,7 +74,7 @@ const storage = createStorage({
   paths: { ENQUIRIES_FILE, STORE_FILE },
   clean, readJsonFile, hashPassword: password => auth.hashPassword(password),
 });
-const { initStorage, listRecords, getRecord, putRecord, createRecordIfUnique, saveLeadRecord, deleteRecord, findUserByEmail } = storage;
+const { initStorage, listRecords, getRecord, putRecord, createRecordIfUnique, updateRecordIfUnique, saveLeadRecord, deleteRecord, findUserByEmail } = storage;
 const auth = createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, getRecord, putRecord });
 const { hashPassword, verifyPassword, signSession, verifySession, cookies, requireUser, logActivity, safeUser, setSessionCookie, clearSessionCookie } = auth;
 const { sendEnquiryEmail } = createEmailService({ transporter, NOTIFY_TO, htmlEscape });
