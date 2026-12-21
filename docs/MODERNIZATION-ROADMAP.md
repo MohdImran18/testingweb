@@ -186,3 +186,25 @@ Added [NODE-RUNTIME-DEPENDENCY-AUDIT.md](./NODE-RUNTIME-DEPENDENCY-AUDIT.md) cov
 - [ ] Confirm the actual preview/production hosting runtime before narrowing the supported Node engine range.
 - [ ] Align CI with the exact Node pin after deployment runtime confirmation.
 - [ ] Rebase/recreate stale Dependabot PRs, then adopt updates one at a time with preview validation.
+
+
+### Cloudflare D1 schema foundation — 2026-12-21
+
+Added an initial SQLite-compatible D1 schema and migration documentation:
+
+- [D1 schema design and PostgreSQL-to-D1 mapping](./D1-SCHEMA-DESIGN.md)
+- [D1 migration README](../database/d1/README.md)
+- `database/d1/migrations/0001_initial.sql`
+
+- [x] Inspect current PostgreSQL storage adapter, authentication, collections and admin model entry points.
+- [x] Define typed D1 tables for admin users, leads, blogs, projects, categories, SEO pages, client partners, site images, activity, media metadata and rate limits.
+- [x] Preserve complete record payloads in validated JSON text envelopes while promoting common filter fields to indexed columns.
+- [x] Add a generic `legacy_records` compatibility table for collections not yet mapped.
+- [x] Keep media binary storage out of D1; reserve R2 for object payloads.
+- [x] Validate the baseline migration with SQLite in-memory execution (12 tables created successfully).
+- [ ] Confirm exact source collection names and key fields for client partners, SEO and site-image slots before writing import mappings.
+- [ ] Add Wrangler D1 binding/configuration and run migrations against local D1 in work package #14.
+- [ ] Decide and implement one schema source-of-truth (Drizzle or SQL-first) before repository/service code.
+- [ ] Build a dry-run importer with row counts, JSON round-trip checks and admin hash preservation before any preview/production migration.
+
+No production/remote D1 database was created or changed. PostgreSQL, local JSON files and existing media remain untouched. This package is a schema foundation, not a completed data migration.
