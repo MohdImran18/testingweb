@@ -348,3 +348,13 @@ This extraction changes no API routes or response contracts and does not move pe
 - [x] Correct the legacy route-group test expectation for `/api/public/seo` to match the intentional, specific `seo` route classification.
 - [x] Correct Base64URL `+` and `/` character substitutions in the isolated Worker session adapter; this fixes token encoding exercised by its HMAC verification test.
 - [ ] Re-run the complete CI workflow on the latest branch head and confirm all tests pass.
+
+
+### Admin projects domain mapping extraction — 2026-12-21
+
+- [x] Extract project record creation and update mapping into `server/project-domain.js` with injected sanitization, URL, ID and clock helpers.
+- [x] Preserve project field limits, safe URL handling, slug normalization, status behavior and creator metadata.
+- [x] Keep permission checks, required-title/slug validation, duplicate-slug checks, persistence, deletion and activity logging in `server.js`.
+- [x] Add deterministic tests for create/update mapping, protected metadata and invalid dependency setup; add module syntax validation.
+
+This is a mapping-only extraction. Project API routes and response contracts remain in `server.js`; full CI is required before merge or deployment.
