@@ -591,3 +591,19 @@ Test scope note: the HTTP harness exercises the same extracted request guard and
 - [ ] Run Node tests, server syntax checks, TypeScript, Next.js build and latest-head CI before treating the package as verified.
 
 Audit finding: public project responses previously removed only `internalNotes`, while blog detail responses spread the entire stored record. This made future or legacy internal fields eligible for accidental public disclosure. Public responses now use explicit allowlists. Admin content endpoints retain their existing role-gated records. No production data, credentials, deployment or merge was changed.
+
+
+### Admin and enquiry request validation — Package #43
+
+- [x] Require JSON object bodies for write/login/enquiry endpoints; reject null, arrays and primitive JSON with a controlled HTTP 400.
+- [x] Validate public and manual enquiry field types, list entries, consent values and custom formFields shape while preserving the existing QuickContactForm contract.
+- [x] Validate lead updates and permitted status values before normalizing or persisting them.
+- [x] Validate project and blog create/update fields, types and limits; bind supplied record IDs to the URL ID on edits.
+- [x] Restrict nested blog SEO metadata to the supported title, description and keywords strings.
+- [x] Validate category, page SEO, canonical URL, robots directive and Open Graph image inputs.
+- [x] Validate admin user creation/update fields, role values, password type/length and active-state booleans.
+- [x] Validate partner schedules/priorities, site-image upload references and media upload payload types.
+- [x] Return controlled 400/413 responses for malformed, non-object and oversized request bodies rather than turning client input errors into HTTP 500.
+- [ ] Run the complete Node test suite, server syntax checks, TypeScript and production build; verify GitHub Actions on the latest PR head.
+
+No production records, credentials, database schema, Cloudflare resources, deployment or PR merge were changed. Validation is aligned with the current admin forms; new form fields must be added to the corresponding allowlists and tests.

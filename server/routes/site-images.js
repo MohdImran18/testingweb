@@ -1,5 +1,7 @@
 'use strict';
 
+const { validateSiteImagePayload } = require('../../lib/content-input-policy.cjs');
+
 /**
  * Site-image API controller. Dependencies are injected so route behavior can be
  * tested without booting the HTTP server or connecting to PostgreSQL.
@@ -43,6 +45,7 @@ function createSiteImageController({
     if (method !== 'PUT') return json(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET, PUT' });
 
     const body = await readBody(req);
+    if (!validateSiteImagePayload(body)) return json(res, 400, { error: 'Provide a valid site-image slot ID and uploaded media reference.' });
     const id = clean(body.id, 240);
     const manifest = readJsonFile(manifestPath, []);
     if (!manifest.some((item) => item.id === id)) return json(res, 404, { error: 'Image slot not found.' });

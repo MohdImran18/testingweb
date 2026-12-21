@@ -28,7 +28,13 @@ const { createSeoRecord } = require('./server/seo-domain');
 const { getAdminAccess } = require('./server/admin-access');
 const { projectPublicRecord, blogPublicRecord } = require('./server/public-content');
 const { isAllowedAdminMutation } = require('./server/admin-csrf');
-const { isValidContentSlug, isValidSeoPath } = require('./lib/content-input-policy.cjs');
+const {
+  isValidContentSlug, isValidSeoPath, isPlainObject, validateLoginPayload,
+  validateLeadPayload, validateLeadUpdatePayload, validateProjectPayload,
+  validateBlogPayload, validateCategoryPayload, validateSeoPayload,
+  validateUserCreatePayload, validateUserUpdatePayload, validatePartnerPayload,
+  validateUploadPayload
+} = require('./lib/content-input-policy.cjs');
 const { parseRecordId } = require('./lib/record-id-policy.cjs');
 
 const ROOT = __dirname;
@@ -83,7 +89,7 @@ const adminRequestGuard = createAdminRequestGuard({ isAllowedAdminMutation, requ
 const { sendEnquiryEmail } = createEmailService({ transporter, NOTIFY_TO, htmlEscape });
 const siteImageController = createSiteImageController({
   manifestPath: SITE_IMAGE_MANIFEST, readJsonFile, listRecords, getRecord, putRecord, deleteRecord,
-  readBody, clean, json, logActivity
+  readBody: readObjectBody, clean, json, logActivity
 });
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -117,6 +123,21 @@ function safeContentUrl(value) {
 }
 function readBody(req, maxBytes = MAX_BODY) {
   return readJsonBody(req, maxBytes);
+}
+async function readObjectBody(req, maxBytes = MAX_BODY) {
+  const body = await readObjectBody(req, maxBytes);
+  if (!isPlainObject(body)) {
+    const error = new Error('Request body must be a JSON object.');
+    error.statusCode = 400;
+    throw error;
+  }
+  return body;
+}
+function bodyErrorStatus(error) {
+  if (Number.isInteger(error?.statusCode)) return error.statusCode;
+  if (['Invalid JSON body', 'Invalid Content-Length', 'Request body must be a JSON object.'].includes(error?.message)) return 400;
+  if (error?.message === 'Request body too large') return 413;
+  return 0;
 }
 function readJsonFile(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
@@ -173,7 +194,8 @@ async function handleApi(req, res, url) {
       if (!(await consumeRateLimit('enquiry-ip', clientIp, 10, 60 * 60 * 1000))) {
         return json(res, 429, { error: 'Too many enquiries from this connection. Please try again later.' }, { 'Retry-After': '3600' });
       }
-      const body = await readBody(req);
+      const body = await readObjectBody(req);
+      if (!validateLeadPayload(body)) return json(res, 400, { error: 'Enquiry fields must use the supported text, list and consent formats.' });
       const enquiry = leadFromPayload(body, 'website');
       if (!enquiry.fullName || !enquiry.email || !enquiry.phone) return json(res, 400, { error: 'Please complete your name, email and phone number.' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enquiry.email)) return json(res, 400, { error: 'Please enter a valid email address.' });
@@ -191,13 +213,18 @@ async function handleApi(req, res, url) {
         if (updated) { updated.emailNotification = 'failed'; await saveLeadRecord(updated); }
       });
       return json(res, 201, { message: 'Thank you. Your enquiry has been received.', enquiryId: enquiry.id });
-    } catch (error) { return json(res, error.message === 'Invalid JSON body' ? 400 : error.message === 'Request body too large' ? 413 : 500, { error: error.message || 'Unable to process enquiry.' }); }
+    } catch (error) {
+      const status = bodyErrorStatus(error) || 500;
+      return json(res, status, { error: status === 500 ? 'Unable to process enquiry.' : error.message });
+    }
   }
 
   if (method === 'POST' && pathname === '/api/admin/auth/login') {
     try {
       if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) return json(res, 503, { error: 'Admin authentication is not configured. Set SESSION_SECRET in the service environment.' });
-      const body = await readBody(req); const email = clean(body.email, 254).toLowerCase(); const password = String(body.password || '');
+      const body = await readObjectBody(req);
+      if (!validateLoginPayload(body)) return json(res, 400, { error: 'Enter a valid email and password.' });
+      const email = clean(body.email, 254).toLowerCase(); const password = body.password;
       const ip = getClientIp(req.headers, req.socket?.remoteAddress);
       const [ipAllowed, accountAllowed] = await Promise.all([
         consumeRateLimit('login-ip', ip, 12, 15 * 60 * 1000),
@@ -214,7 +241,10 @@ async function handleApi(req, res, url) {
       setSessionCookie(res, signSession(user.id, Number.isSafeInteger(user.sessionVersion) ? user.sessionVersion : 0));
       await logActivity(user, 'login', 'auth', user.id);
       return json(res, 200, { user: safeUser(user) });
-    } catch (error) { return json(res, 500, { error: error.message || 'Unable to sign in.' }); }
+    } catch (error) {
+      const status = bodyErrorStatus(error) || 500;
+      return json(res, status, { error: status === 500 ? 'Unable to sign in.' : error.message });
+    }
   }
   if (method === 'GET' && pathname === '/api/admin/auth/me') {
     const user = await requireUser(req, res); if (!user) return;
@@ -298,7 +328,8 @@ async function handleApi(req, res, url) {
 
     if (pathname === '/api/admin/client-partners' && method === 'POST') {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const body = await readBody(req);
+      const body = await readObjectBody(req);
+      if (!validatePartnerPayload(body)) return json(res, 400, { error: 'Enter valid partner details, an uploaded logo, priority and schedule.' });
       const name = clean(body.name, 160);
       const image = clean(body.image, 800);
       const alt = clean(body.alt || name, 300);
@@ -343,7 +374,8 @@ async function handleApi(req, res, url) {
         return json(res, 200, { ok: true });
       }
 
-      const body = await readBody(req);
+      const body = await readObjectBody(req);
+      if (!validatePartnerPayload(body, { partial: true, recordId: id })) return json(res, 400, { error: 'Partner update contains unsupported or invalid fields.' });
       const updated = { ...current, updatedAt: new Date().toISOString(), updatedBy: user.email };
       if (body.name !== undefined) updated.name = clean(body.name, 160);
       if (body.alt !== undefined) updated.alt = clean(body.alt, 300);
@@ -512,7 +544,9 @@ async function handleApi(req, res, url) {
     }
     if (pathname === '/api/admin/leads' && method === 'POST') {
       if (!canLeads) return json(res, 403, { error: 'Lead management permission required.' });
-      const body = await readBody(req); const lead = leadFromPayload(body, clean(body.source, 60) || 'manual');
+      const body = await readObjectBody(req);
+      if (!validateLeadPayload(body)) return json(res, 400, { error: 'Lead fields must use the supported text, list and consent formats.' });
+      const lead = leadFromPayload(body, clean(body.source, 60) || 'manual');
       if (!lead.fullName || !lead.email || !lead.phone) return json(res, 400, { error: 'Name, email and phone are required.' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) return json(res, 400, { error: 'Enter a valid email address.' });
       lead.emailNotification = 'pending';
@@ -525,7 +559,9 @@ async function handleApi(req, res, url) {
       if (!canLeads) return json(res, 403, { error: 'Lead management permission required.' });
       const id = parseRecordId(leadMatch[1]); if (!id) return json(res, 400, { error: 'Invalid lead ID.' }); const current = await getRecord('leads', id);
       if (!current) return json(res, 404, { error: 'Lead not found.' });
-      const body = await readBody(req); const updated = normalizeLeadUpdate(body, current);
+      const body = await readObjectBody(req);
+      if (!validateLeadUpdatePayload(body)) return json(res, 400, { error: 'Lead update contains unsupported or invalid fields.' });
+      const updated = normalizeLeadUpdate(body, current);
       await saveLeadRecord(updated); await logActivity(user, 'updated', 'lead', id, { status: updated.status });
       return json(res, 200, { lead: updated });
     }
@@ -535,7 +571,8 @@ async function handleApi(req, res, url) {
     }
     if (pathname === '/api/admin/projects' && method === 'POST') {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const body = await readBody(req);
+      const body = await readObjectBody(req);
+      if (!validateProjectPayload(body)) return json(res, 400, { error: 'Project fields contain unsupported or invalid values.' });
       const title = clean(body.title, 220);
       const slug = safeSlug(body.slug || title);
       if (!title || !isValidContentSlug(slug)) return json(res, 400, { error: 'Enter a project title and a valid URL slug.' });
@@ -559,7 +596,8 @@ async function handleApi(req, res, url) {
         await logActivity(user, 'deleted', 'project', id, { title: current.title });
         return json(res, 200, { ok: true });
       }
-      const body = await readBody(req);
+      const body = await readObjectBody(req);
+      if (!validateProjectPayload(body, { partial: true, recordId: id })) return json(res, 400, { error: 'Project update contains unsupported or invalid fields.' });
       const updated = normalizeProjectUpdate(body, current);
       if (body.slug !== undefined) {
         if (!isValidContentSlug(updated.slug)) return json(res, 400, { error: 'Enter a valid project URL slug.' });
@@ -580,7 +618,9 @@ async function handleApi(req, res, url) {
     }
     if (pathname === '/api/admin/blogs' && method === 'POST') {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
-      const body = await readBody(req); const title = clean(body.title, 220); const slug = safeSlug(body.slug || title);
+      const body = await readObjectBody(req);
+      if (!validateBlogPayload(body)) return json(res, 400, { error: 'Blog fields or nested SEO metadata contain unsupported or invalid values.' });
+      const title = clean(body.title, 220); const slug = safeSlug(body.slug || title);
       if (!title || !isValidContentSlug(slug)) return json(res, 400, { error: 'Enter a blog title and a valid URL slug.' });
       if ((await listRecords('blogs')).some(b => b.slug === slug)) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
       const status = ['draft','published','scheduled'].includes(body.status) ? body.status : 'draft';
@@ -594,7 +634,9 @@ async function handleApi(req, res, url) {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
       const id = parseRecordId(blogMatch[1]); if (!id) return json(res, 400, { error: 'Invalid blog ID.' }); const current = await getRecord('blogs', id); if (!current) return json(res, 404, { error: 'Blog not found.' });
       if (method === 'DELETE') { await deleteRecord('blogs', id); await logActivity(user, 'deleted', 'blog', id, { title: current.title }); return json(res, 200, { ok: true }); }
-      const body = await readBody(req); const updated = normalizeBlogUpdate(body, current);
+      const body = await readObjectBody(req);
+      if (!validateBlogPayload(body, { partial: true, recordId: id })) return json(res, 400, { error: 'Blog update contains unsupported or invalid fields.' });
+      const updated = normalizeBlogUpdate(body, current);
       if (body.slug !== undefined && (!isValidContentSlug(updated.slug) || (await listRecords('blogs')).some(b => b.id !== id && b.slug === updated.slug))) {
         return json(res, 409, { error: 'This blog URL already exists or is invalid.' });
       }
@@ -610,13 +652,13 @@ async function handleApi(req, res, url) {
       if (!canContent) return json(res,403,{error:'Content management permission required.'}); return json(res,200,{categories:await listRecords('categories')});
     }
     if (pathname === '/api/admin/categories' && method === 'POST') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name || !isValidContentSlug(slug)) return json(res,400,{error:'Enter a category name and a valid URL slug.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); const categoryCreate=await createRecordIfUnique('categories',category); if(!categoryCreate.created) return json(res,409,{error:'Category already exists.'}); await logActivity(user,'created','category',category.id); return json(res,201,{category});
+      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readObjectBody(req); if (!validateCategoryPayload(body)) return json(res,400,{error:'Enter a valid category name and optional slug.'}); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name || !isValidContentSlug(slug)) return json(res,400,{error:'Enter a category name and a valid URL slug.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); const categoryCreate=await createRecordIfUnique('categories',category); if(!categoryCreate.created) return json(res,409,{error:'Category already exists.'}); await logActivity(user,'created','category',category.id); return json(res,201,{category});
     }
     if (pathname === '/api/admin/seo' && method === 'GET') {
       if (!canContent) return json(res,403,{error:'SEO management permission required.'}); return json(res,200,{pages:await listRecords('seo')});
     }
     if (pathname === '/api/admin/seo' && method === 'PUT') {
-      if (!canContent) return json(res,403,{error:'SEO management permission required.'}); const body=await readBody(req); const pagePath=clean(body.path,300); if(!isValidSeoPath(pagePath)) return json(res,400,{error:'Enter a valid site-relative page path without query strings or fragments.'});
+      if (!canContent) return json(res,403,{error:'SEO management permission required.'}); const body=await readObjectBody(req); if (!validateSeoPayload(body)) return json(res,400,{error:'SEO fields, canonical URL, robots directive or social image are invalid.'}); const pagePath=clean(body.path,300); if(!isValidSeoPath(pagePath)) return json(res,400,{error:'Enter a valid site-relative page path without query strings or fragments.'});
       const record=seoDomain({ body, pagePath, updatedBy: user.email });
       await putRecord('seo',record); await logActivity(user,'updated','seo',pagePath); return json(res,200,{seo:record});
     }
@@ -624,7 +666,7 @@ async function handleApi(req, res, url) {
       if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const users=await listRecords('users'); return json(res,200,{users:users.map(safeUser)});
     }
     if (pathname === '/api/admin/users' && method === 'POST') {
-      if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const body=await readBody(req); const email=clean(body.email,254).toLowerCase(); const name=clean(body.name,140); const password=String(body.password||''); const role=body.role===undefined?'sales':body.role;
+      if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const body=await readObjectBody(req); if (!validateUserCreatePayload(body)) return json(res,400,{error:'Enter a valid name, email, 12–256 character password and supported role.'}); const email=clean(body.email,254).toLowerCase(); const name=clean(body.name,140); const password=body.password; const role=body.role===undefined?'sales':body.role;
       if(!['super_admin','sales','marketing'].includes(role)) return json(res,400,{error:'Choose a valid user role.'});
       if(!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<12) return json(res,400,{error:'Enter a name, valid email and password of at least 12 characters.'});
       const newUser={id:crypto.randomUUID(),email,name,role,active:true,sessionVersion:0,passwordHash:await hashPassword(password),createdAt:new Date().toISOString()};
@@ -637,7 +679,8 @@ async function handleApi(req, res, url) {
       if(!isSuper) return json(res,403,{error:'Super Admin permission required.'});
       const id=parseRecordId(userMatch[1]);
       if(!id) return json(res,400,{error:'Invalid user ID.'});
-      const body=await readBody(req);
+      const body=await readObjectBody(req);
+      if (!validateUserUpdatePayload(body)) return json(res,400,{error:'User update contains unsupported or invalid fields.'});
       if(id===user.id && body.active===false) return json(res,400,{error:'You cannot disable your own account.'});
       const changes={};
       if(body.name!==undefined) {
@@ -670,7 +713,8 @@ async function handleApi(req, res, url) {
     }
     if (method === 'POST' && pathname === '/api/admin/uploads') {
       if (!canContent) return json(res,403,{error:'Content management permission required.'});
-      const body = await readBody(req, 42 * 1024 * 1024);
+      const body = await readObjectBody(req, 42 * 1024 * 1024);
+      if (!validateUploadPayload(body)) return json(res, 400, { error: 'Upload requires a valid filename and media data URL.' });
       const parsedMedia = parseMediaDataUrl(body.dataUrl);
       if (!parsedMedia.ok) return json(res, parsedMedia.status, { error: parsedMedia.error });
       const { buffer, mimeType, isVideo } = parsedMedia;
@@ -698,7 +742,10 @@ const server = http.createServer(async (req, res) => {
     return json(res, 404, { error: 'API route not found.' });
   } catch(error) {
     console.error('API error:', { routeGroup: req.apiRouteGroup || resolveApiRouteGroup(url.pathname), message: error?.message || String(error) });
-    if(!res.headersSent) json(res,500,{error:'Internal server error. Please try again.'});
+    if(!res.headersSent) {
+      const status = bodyErrorStatus(error) || 500;
+      json(res, status, { error: status === 500 ? 'Internal server error. Please try again.' : error.message });
+    }
   }
 });
 const storageReady = initStorage().then(async () => {
