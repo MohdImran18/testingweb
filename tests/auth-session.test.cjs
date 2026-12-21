@@ -132,3 +132,24 @@ test('password verifier rejects malformed and non-canonical scrypt hash fields',
   assert.equal(await auth.verifyPassword('correct horse battery staple', 'scrypt$' + 'a'.repeat(32) + '$' + 'g'.repeat(128)), false);
   assert.equal(await auth.verifyPassword('wrong password', valid), false);
 });
+
+
+test('requireUser rejects missing accounts and immediately applies changed roles', async () => {
+  const { auth, records, responses } = makeAuth();
+  const token = auth.signSession('admin-123', 0);
+  const req = { headers: { cookie: `cb_admin_session=${encodeURIComponent(token)}` } };
+  assert.equal(await auth.requireUser(req, {}), null);
+  assert.equal(responses.at(-1).status, 401);
+  records.set('admin-123', { id: 'admin-123', active: true, role: 'sales', sessionVersion: 0 });
+  assert.equal((await auth.requireUser(req, {}, ['sales'])).role, 'sales');
+  assert.equal(await auth.requireUser(req, {}, ['marketing']), null);
+  assert.equal(responses.at(-1).status, 403);
+});
+
+test('requireUser rejects malformed session-version records rather than trusting stale claims', async () => {
+  const { auth, records, responses } = makeAuth();
+  records.set('admin-123', { id: 'admin-123', active: true, role: 'super_admin', sessionVersion: -1 });
+  const req = { headers: { cookie: `cb_admin_session=${encodeURIComponent(auth.signSession('admin-123', 0))}` } };
+  assert.equal(await auth.requireUser(req, {}), null);
+  assert.equal(responses.at(-1).status, 401);
+});
