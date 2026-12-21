@@ -277,3 +277,24 @@ This package tests generated SQL with Node's built-in SQLite engine. It does not
 - [ ] Build and test the runtime D1 repository/storage adapter separately; the app still uses its existing PostgreSQL/JSON storage.
 
 No production database, credentials, live admin account or Cloudflare resource was used or modified. Package validates SQL projections and fixture hash compatibility only.
+
+
+### Worker-compatible service adapters — 2026-12-21
+
+Added an isolated Worker-runtime service module and tests:
+
+- `server/workers-services.cjs`: Web Crypto HMAC session signer/verifier using the existing `payload.signature` token structure; D1 atomic window rate limiter using `request_rate_limits`; provider-neutral enquiry email adapter with HTML escaping.
+- `tests/workers-services.test.cjs`: verifies session signing, tamper rejection and expiry; D1 rate-limit increments/window isolation/cleanup; email payload escaping and missing-provider behavior.
+- Added the module to the server syntax-check command.
+
+**Compatibility boundary:** the Worker session adapter produces the same HMAC-SHA256 token structure, but the current Node authentication service remains active and synchronous. The Worker adapter is not wired into login routes. Existing admin password hashes use Node scrypt; Workers Web Crypto does not provide scrypt, so password verification is intentionally not replaced or approximated. A supported migration path must preserve current hashes and verify logins before any cutover. Email delivery is provider-neutral and requires an explicitly configured Worker-compatible sender binding; no provider or credentials were added.
+
+- [x] Add isolated Web Crypto session adapter.
+- [x] Add D1-backed atomic rate-limit adapter.
+- [x] Add provider-neutral Worker email notification adapter.
+- [x] Add unit tests for tampering, expiry, rate-limit windows and email escaping.
+- [ ] Run full CI and validate against Wrangler local D1.
+- [ ] Implement a reviewed scrypt compatibility strategy before moving admin authentication to Workers.
+- [ ] Wire adapters only after a Worker entrypoint and preview environment exist.
+
+No production login, email provider, rate-limit store, PostgreSQL database, Cloudflare resource or deployment was changed.
