@@ -634,3 +634,15 @@ These tests use only an ephemeral loopback HTTP server and synthetic payloads. T
 - [ ] Run the complete Node suite, server syntax checks, TypeScript, production build and GitHub Actions on the latest branch head.
 
 The HTTP harness uses ephemeral loopback ports, deterministic in-memory storage and synthetic users/content. It does not launch the production server, connect to production storage, send enquiries, access customer data, deploy or merge the PR.
+
+
+### Legacy URL inventory and alias regression baseline — Package #46 (Issue #12 groundwork)
+
+- [x] Add a checked-in inventory for all 37 HTML documents under public/original/, including each clean route and its legacy .html alias.
+- [x] Add a typed TypeScript export at tests/e2e/urls.ts so the inventory can be consumed by the planned Playwright specs.
+- [x] Add static regression checks that the inventory matches the actual source directory, .html aliases remain permanently redirected, and the intentional /news → /blog redirect remains present.
+- [x] Extend the legacy navigation crawler to check same-site absolute and relative .html links against the checked-in alias inventory.
+- [ ] Add @playwright/test, browser installation, a test:e2e command and a CI job running against a built Next.js + API instance.
+- [ ] Add HTTP/browser link resolution for all internal anchors, desktop/mobile visual snapshots, per-route SEO snapshots and the enquiry, carousel, blog and admin functional flows from Issue #12.
+
+The issue snapshot described 36 routes; the working branch currently contains 37 HTML files in public/original/. The inventory follows the checked-in repository contents rather than forcing the older count. This package creates the URL baseline and static checks only. It does not claim the Playwright acceptance criteria are met. The Node test suite, TypeScript check, Next.js build and CI have not been executed against this remote branch head. No production data, configuration, deployment or merge was changed.

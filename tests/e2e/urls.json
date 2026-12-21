@@ -1,0 +1,262 @@
+[
+  {
+    "sourceFile": "about.html",
+    "path": "/about",
+    "htmlAlias": "/about.html",
+    "htmlAliasDestination": "/about",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "alligator.html",
+    "path": "/alligator",
+    "htmlAlias": "/alligator.html",
+    "htmlAliasDestination": "/alligator",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-complete-waterway-fleet.html",
+    "path": "/blog-complete-waterway-fleet",
+    "htmlAlias": "/blog-complete-waterway-fleet.html",
+    "htmlAliasDestination": "/blog-complete-waterway-fleet",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-diesel-to-digital.html",
+    "path": "/blog-diesel-to-digital",
+    "htmlAlias": "/blog-diesel-to-digital.html",
+    "htmlAliasDestination": "/blog-diesel-to-digital",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-digital-twins.html",
+    "path": "/blog-digital-twins",
+    "htmlAlias": "/blog-digital-twins.html",
+    "htmlAliasDestination": "/blog-digital-twins",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-electric-solar-waterway-cleanup.html",
+    "path": "/blog-electric-solar-waterway-cleanup",
+    "htmlAlias": "/blog-electric-solar-waterway-cleanup.html",
+    "htmlAliasDestination": "/blog-electric-solar-waterway-cleanup",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-matching-vessel-to-waterway-task.html",
+    "path": "/blog-matching-vessel-to-waterway-task",
+    "htmlAlias": "/blog-matching-vessel-to-waterway-task.html",
+    "htmlAliasDestination": "/blog-matching-vessel-to-waterway-task",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-measuring-waterway-cleanup-performance.html",
+    "path": "/blog-measuring-waterway-cleanup-performance",
+    "htmlAlias": "/blog-measuring-waterway-cleanup-performance.html",
+    "htmlAliasDestination": "/blog-measuring-waterway-cleanup-performance",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-planning-water-hyacinth-removal.html",
+    "path": "/blog-planning-water-hyacinth-removal",
+    "htmlAlias": "/blog-planning-water-hyacinth-removal.html",
+    "htmlAliasDestination": "/blog-planning-water-hyacinth-removal",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-service-based-management.html",
+    "path": "/blog-service-based-management",
+    "htmlAlias": "/blog-service-based-management.html",
+    "htmlAliasDestination": "/blog-service-based-management",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-upskilling-waterway-operations-teams.html",
+    "path": "/blog-upskilling-waterway-operations-teams",
+    "htmlAlias": "/blog-upskilling-waterway-operations-teams.html",
+    "htmlAliasDestination": "/blog-upskilling-waterway-operations-teams",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog-waterway-cleanup-data-to-decisions.html",
+    "path": "/blog-waterway-cleanup-data-to-decisions",
+    "htmlAlias": "/blog-waterway-cleanup-data-to-decisions.html",
+    "htmlAliasDestination": "/blog-waterway-cleanup-data-to-decisions",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "blog.html",
+    "path": "/blog",
+    "htmlAlias": "/blog.html",
+    "htmlAliasDestination": "/blog",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "class-1.html",
+    "path": "/class-1",
+    "htmlAlias": "/class-1.html",
+    "htmlAliasDestination": "/class-1",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "class-2.html",
+    "path": "/class-2",
+    "htmlAlias": "/class-2.html",
+    "htmlAliasDestination": "/class-2",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "class-3.html",
+    "path": "/class-3",
+    "htmlAlias": "/class-3.html",
+    "htmlAliasDestination": "/class-3",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "contact.html",
+    "path": "/contact",
+    "htmlAlias": "/contact.html",
+    "htmlAliasDestination": "/contact",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "deployment-models.html",
+    "path": "/deployment-models",
+    "htmlAlias": "/deployment-models.html",
+    "htmlAliasDestination": "/deployment-models",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "index.html",
+    "path": "/",
+    "htmlAlias": "/index.html",
+    "htmlAliasDestination": "/",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "news.html",
+    "path": "/news",
+    "htmlAlias": "/news.html",
+    "htmlAliasDestination": "/news",
+    "expected": "redirect",
+    "redirectTo": "/blog"
+  },
+  {
+    "sourceFile": "products.html",
+    "path": "/products",
+    "htmlAlias": "/products.html",
+    "htmlAliasDestination": "/products",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-falgu-river-gaya.html",
+    "path": "/project-falgu-river-gaya",
+    "htmlAlias": "/project-falgu-river-gaya.html",
+    "htmlAliasDestination": "/project-falgu-river-gaya",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-hong-kong-oil-response.html",
+    "path": "/project-hong-kong-oil-response",
+    "htmlAlias": "/project-hong-kong-oil-response.html",
+    "htmlAliasDestination": "/project-hong-kong-oil-response",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-ilugin-river-philippines.html",
+    "path": "/project-ilugin-river-philippines",
+    "htmlAlias": "/project-ilugin-river-philippines.html",
+    "htmlAliasDestination": "/project-ilugin-river-philippines",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-jnpa-mumbai.html",
+    "path": "/project-jnpa-mumbai",
+    "htmlAlias": "/project-jnpa-mumbai.html",
+    "htmlAliasDestination": "/project-jnpa-mumbai",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-lohagarh-fort-bharatpur.html",
+    "path": "/project-lohagarh-fort-bharatpur",
+    "htmlAlias": "/project-lohagarh-fort-bharatpur.html",
+    "htmlAliasDestination": "/project-lohagarh-fort-bharatpur",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-nonbah-river-meghalaya.html",
+    "path": "/project-nonbah-river-meghalaya",
+    "htmlAlias": "/project-nonbah-river-meghalaya.html",
+    "htmlAliasDestination": "/project-nonbah-river-meghalaya",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-putiya-kavin-chira-kerala.html",
+    "path": "/project-putiya-kavin-chira-kerala",
+    "htmlAlias": "/project-putiya-kavin-chira-kerala.html",
+    "htmlAliasDestination": "/project-putiya-kavin-chira-kerala",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-sentx-landfill-hong-kong.html",
+    "path": "/project-sentx-landfill-hong-kong",
+    "htmlAlias": "/project-sentx-landfill-hong-kong.html",
+    "htmlAliasDestination": "/project-sentx-landfill-hong-kong",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-sino-group-hong-kong.html",
+    "path": "/project-sino-group-hong-kong",
+    "htmlAlias": "/project-sino-group-hong-kong.html",
+    "htmlAliasDestination": "/project-sino-group-hong-kong",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "project-umiam-lake-meghalaya.html",
+    "path": "/project-umiam-lake-meghalaya",
+    "htmlAlias": "/project-umiam-lake-meghalaya.html",
+    "htmlAliasDestination": "/project-umiam-lake-meghalaya",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "projects.html",
+    "path": "/projects",
+    "htmlAlias": "/projects.html",
+    "htmlAliasDestination": "/projects",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "service-bathymetric-survey.html",
+    "path": "/service-bathymetric-survey",
+    "htmlAlias": "/service-bathymetric-survey.html",
+    "htmlAliasDestination": "/service-bathymetric-survey",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "service-draft-survey.html",
+    "path": "/service-draft-survey",
+    "htmlAlias": "/service-draft-survey.html",
+    "htmlAliasDestination": "/service-draft-survey",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "service-hyacinth-removal.html",
+    "path": "/service-hyacinth-removal",
+    "htmlAlias": "/service-hyacinth-removal.html",
+    "htmlAliasDestination": "/service-hyacinth-removal",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "service-solid-waste-recovery.html",
+    "path": "/service-solid-waste-recovery",
+    "htmlAlias": "/service-solid-waste-recovery.html",
+    "htmlAliasDestination": "/service-solid-waste-recovery",
+    "expected": "page"
+  },
+  {
+    "sourceFile": "services.html",
+    "path": "/services",
+    "htmlAlias": "/services.html",
+    "htmlAliasDestination": "/services",
+    "expected": "page"
+  }
+]
