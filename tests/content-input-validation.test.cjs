@@ -60,11 +60,13 @@ test('blog payload restricts nested SEO keys and field types', () => {
     id: '', title: 'Waterways', slug: 'waterways', excerpt: 'Update', content: '<p>Article</p>',
     featuredImage: '/cover.jpg', imageAlt: 'Cover', category: 'News', tags: ['water', 'cleanup'],
     author: 'Editor', status: 'draft', publishAt: '',
-    seo: { title: 'Meta title', description: 'Meta description', keywords: 'waterways' }
+    seo: { title: 'Meta title', description: 'Meta description', keywords: 'waterways', canonical: 'https://www.clearbot.org/blog/waterways', robots: 'index,follow', ogTitle: 'Social title', ogDescription: 'Social description', ogImage: '/social.jpg' }
   };
   assert.equal(validateBlogPayload(blog), true);
   assert.equal(validateBlogPayload({ ...blog, seo: { title: 'Meta', injected: { admin: true } } }), false);
   assert.equal(validateBlogPayload({ ...blog, seo: ['not', 'an object'] }), false);
+  assert.equal(validateBlogPayload({ ...blog, seo: { title: 'Meta', canonical: 'javascript:alert(1)' } }), false);
+  assert.equal(validateBlogPayload({ ...blog, seo: { title: 'Meta', robots: 'index,all' } }), false);
   assert.equal(validateBlogPayload({ ...blog, tags: ['ok', 9] }), false);
   assert.equal(validateBlogPayload({ ...blog, status: 'queued' }), false);
   assert.equal(validateBlogPayload({ ...blog, id: 'other' }), false);
