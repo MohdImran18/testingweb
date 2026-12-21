@@ -465,3 +465,13 @@ Existing signed tokens without the new session-version claim are rejected after 
 - [x] Add focused tests for valid and invalid slugs and SEO paths.
 - [x] Add the new policy module to server syntax checks.
 
+
+
+### Record identifier validation — Package #33
+
+- [x] Add a shared URL-decoding and allowlist policy for record IDs.
+- [x] Apply validation before lookups or writes for partner, lead, project, blog and admin-user routes.
+- [x] Return a controlled 400 response for malformed encoding, path separators, traversal-like values and unsupported characters.
+- [x] Preserve UUIDs and existing legacy partner IDs.
+- [x] Add focused regression tests and include the helper in syntax checks.
+
