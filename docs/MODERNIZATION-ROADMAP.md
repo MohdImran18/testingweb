@@ -503,3 +503,17 @@ This package changes application code and tests only. It does not execute produc
 - [ ] Run local syntax, complete test suite, TypeScript and production build; then obtain green CI on the latest PR head.
 
 Scope note: slug uniqueness is protected for API create/update paths. Existing PostgreSQL unique indexes cover blogs and projects; categories rely on the transactional advisory-lock path because no category unique index was introduced. JSON fallback locking is process-local and assumes the single Node API process used by this deployment. Production DB, migration, deployment and merge remain untouched.
+
+
+### Admin user email uniqueness and concurrent creation — Package #36
+
+- [x] Add a storage-level createUserIfEmailUnique operation that normalizes email by trimming and lowercasing.
+- [x] Serialize JSON fallback user creates with the users collection lock and reject case-insensitive duplicate email addresses.
+- [x] In PostgreSQL, take a transaction-scoped advisory lock for the normalized email, check existing users and insert within one transaction.
+- [x] Treat the existing PostgreSQL unique email index as a final integrity guard; translate unique violations into a duplicate result.
+- [x] Route Super Admin user creation through the storage operation and return HTTP 409 for duplicate email.
+- [x] Use the same safe operation when seeding ADMIN_EMAIL/ADMIN_PASSWORD; preserve any existing matching admin account without overwriting its role, password or settings.
+- [x] Add tests for concurrent/case-insensitive duplicates, distinct emails, normalization and PostgreSQL lock/insert sequence.
+- [ ] Run the complete test suite, syntax checks, TypeScript and Next.js production build; obtain green CI on latest PR head.
+
+Application code and tests only. No production data changes, database migrations, deployment or PR merge were performed. JSON fallback locking remains process-local; production PostgreSQL uses transaction locks and the existing unique email index.
