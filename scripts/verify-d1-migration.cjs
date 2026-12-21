@@ -32,6 +32,10 @@ function verifySqlExport(sqlPath) {
     const users = db.prepare(
       "SELECT id, data_json FROM legacy_records WHERE collection = 'users' ORDER BY id"
     ).all();
+    const typedRows = {};
+    for (const table of ['admin_users','leads','blogs','projects','categories','seo_pages','site_images','admin_activity']) {
+      typedRows[table] = db.prepare('SELECT COUNT(*) AS count FROM ' + table).get().count;
+    }
 
     let scryptHashes = 0;
     let invalidUserPayloads = 0;
@@ -62,6 +66,7 @@ function verifySqlExport(sqlPath) {
       stagingRecords: legacyCount,
       mediaMetadataRows: mediaCount,
       adminUsers: users.length,
+      typedRows,
       compatibleScryptHashes: scryptHashes,
       invalidJsonRows: invalidJson,
       invalidAdminPayloads: invalidUserPayloads,
