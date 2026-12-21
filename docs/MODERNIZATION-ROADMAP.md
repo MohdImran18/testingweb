@@ -565,3 +565,16 @@ Audit finding: the local JSON bootstrap path used a read-then-write sequence wit
 - [ ] Run Node test suite, syntax checks, TypeScript, production build and CI on the latest PR head.
 
 Audit note: the canonical-encoding test existed while the checked-in authentication implementation did not enforce canonical encodings. This package reconciles the implementation with the test contract. No production accounts, sessions, media, database, deployment or merge were changed.
+
+
+### Admin HTTP security integration tests — Package #41
+
+- [x] Extract the production admin request boundary into `server/admin-request-guard.js` and wire the API dispatcher through it for cross-origin mutation checks and authenticated admin requests.
+- [x] Add HTTP-level regression tests using Node's real HTTP server and the production auth service, CSRF validator, request guard and role capability map.
+- [x] Verify unauthenticated requests return 401 and cross-origin mutations return 403 before route access.
+- [x] Verify the Super Admin, Sales, Marketing and unknown-role permission matrix against lead and settings route gates.
+- [x] Verify stale/inactive session rejection through the shared request guard.
+- [x] Add syntax checks for the new guard and integration test.
+- [ ] Execute Node tests, server syntax checks, TypeScript, production build and latest-head CI; resolve any failures before merge.
+
+Test scope note: the HTTP harness exercises the same extracted request guard and authorization policy used by the production dispatcher, with representative lead/settings route gates. It does not launch the full production server or connect to a production database. No production data, credentials, deployment or merge were changed.
