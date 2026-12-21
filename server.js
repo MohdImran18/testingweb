@@ -27,6 +27,7 @@ const { createCategoryRecord } = require('./server/category-domain');
 const { createSeoRecord } = require('./server/seo-domain');
 const { getAdminAccess } = require('./server/admin-access');
 const { isAllowedAdminMutation } = require('./server/admin-csrf');
+const { isValidContentSlug, isValidSeoPath } = require('./lib/content-input-policy.cjs');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -534,7 +535,7 @@ async function handleApi(req, res, url) {
       const body = await readBody(req);
       const title = clean(body.title, 220);
       const slug = safeSlug(body.slug || title);
-      if (!title || !slug) return json(res, 400, { error: 'Project title is required.' });
+      if (!title || !isValidContentSlug(slug)) return json(res, 400, { error: 'Enter a project title and a valid URL slug.' });
       if ((await listRecords('projects')).some(p => p.slug === slug)) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
       const status = body.status === 'published' ? 'published' : 'draft';
       const project = createProjectRecord({ body, title, slug, status, createdBy: user.email });
@@ -556,7 +557,7 @@ async function handleApi(req, res, url) {
       const body = await readBody(req);
       const updated = normalizeProjectUpdate(body, current);
       if (body.slug !== undefined) {
-        if (!updated.slug) return json(res, 400, { error: 'Project URL slug is required.' });
+        if (!isValidContentSlug(updated.slug)) return json(res, 400, { error: 'Enter a valid project URL slug.' });
         if ((await listRecords('projects')).some(p => p.id !== id && p.slug === updated.slug)) return json(res, 409, { error: 'This project URL already exists.' });
       }
       await putRecord('projects', updated);
@@ -570,7 +571,7 @@ async function handleApi(req, res, url) {
     if (pathname === '/api/admin/blogs' && method === 'POST') {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
       const body = await readBody(req); const title = clean(body.title, 220); const slug = safeSlug(body.slug || title);
-      if (!title || !slug) return json(res, 400, { error: 'Blog title is required.' });
+      if (!title || !isValidContentSlug(slug)) return json(res, 400, { error: 'Enter a blog title and a valid URL slug.' });
       if ((await listRecords('blogs')).some(b => b.slug === slug)) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
       const status = ['draft','published','scheduled'].includes(body.status) ? body.status : 'draft';
       const blog = createBlogRecord({ body, title, slug, status, defaultAuthor: user.name });
@@ -582,7 +583,7 @@ async function handleApi(req, res, url) {
       const id = decodeURIComponent(blogMatch[1]); const current = await getRecord('blogs', id); if (!current) return json(res, 404, { error: 'Blog not found.' });
       if (method === 'DELETE') { await deleteRecord('blogs', id); await logActivity(user, 'deleted', 'blog', id, { title: current.title }); return json(res, 200, { ok: true }); }
       const body = await readBody(req); const updated = normalizeBlogUpdate(body, current);
-      if (body.slug !== undefined && (!updated.slug || (await listRecords('blogs')).some(b => b.id !== id && b.slug === updated.slug))) {
+      if (body.slug !== undefined && (!isValidContentSlug(updated.slug) || (await listRecords('blogs')).some(b => b.id !== id && b.slug === updated.slug))) {
         return json(res, 409, { error: 'This blog URL already exists or is invalid.' });
       }
       await putRecord('blogs', updated); await logActivity(user, 'updated', 'blog', id, { status: updated.status }); return json(res,200,{blog:updated});
@@ -597,7 +598,7 @@ async function handleApi(req, res, url) {
       if (!canContent) return json(res,403,{error:'SEO management permission required.'}); return json(res,200,{pages:await listRecords('seo')});
     }
     if (pathname === '/api/admin/seo' && method === 'PUT') {
-      if (!canContent) return json(res,403,{error:'SEO management permission required.'}); const body=await readBody(req); const pagePath=clean(body.path,300); if(!pagePath.startsWith('/')) return json(res,400,{error:'Page path must start with /.'});
+      if (!canContent) return json(res,403,{error:'SEO management permission required.'}); const body=await readBody(req); const pagePath=clean(body.path,300); if(!isValidSeoPath(pagePath)) return json(res,400,{error:'Enter a valid site-relative page path without query strings or fragments.'});
       const record=seoDomain({ body, pagePath, updatedBy: user.email });
       await putRecord('seo',record); await logActivity(user,'updated','seo',pagePath); return json(res,200,{seo:record});
     }
