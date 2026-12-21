@@ -632,8 +632,36 @@ async function handleApi(req, res, url) {
     }
     const userMatch=pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
     if(userMatch && method==='PATCH') {
-      if(!isSuper) return json(res,403,{error:'Super Admin permission required.'}); const id=parseRecordId(userMatch[1]); if(!id) return json(res,400,{error:'Invalid user ID.'}); const existing=await getRecord('users',id); if(!existing) return json(res,404,{error:'User not found.'}); const body=await readBody(req); if(id===user.id && body.active===false) return json(res,400,{error:'You cannot disable your own account.'}); const updated={...existing};
-      if(body.name!==undefined) updated.name=clean(body.name,140); const securityChanged=(body.active!==undefined && Boolean(body.active)!==Boolean(existing.active)) || Boolean(body.password); if(body.active!==undefined) updated.active=Boolean(body.active); if(['super_admin','sales','marketing'].includes(body.role)) updated.role=body.role; if(body.password){if(String(body.password).length<12) return json(res,400,{error:'Password must be at least 12 characters.'}); updated.passwordHash=await hashPassword(body.password);} if(securityChanged) updated.sessionVersion=(Number.isSafeInteger(existing.sessionVersion)&&existing.sessionVersion>=0?existing.sessionVersion:0)+1; await putRecord('users',updated); await logActivity(user,'updated','user',id); return json(res,200,{user:safeUser(updated)});
+      if(!isSuper) return json(res,403,{error:'Super Admin permission required.'});
+      const id=parseRecordId(userMatch[1]);
+      if(!id) return json(res,400,{error:'Invalid user ID.'});
+      const body=await readBody(req);
+      if(id===user.id && body.active===false) return json(res,400,{error:'You cannot disable your own account.'});
+      const changes={};
+      if(body.name!==undefined) {
+        const name=clean(body.name,140);
+        if(!name) return json(res,400,{error:'Name is required.'});
+        changes.name=name;
+      }
+      if(body.active!==undefined) {
+        if(typeof body.active!=='boolean') return json(res,400,{error:'Active must be true or false.'});
+        changes.active=body.active;
+      }
+      if(body.role!==undefined) {
+        if(!['super_admin','sales','marketing'].includes(body.role)) return json(res,400,{error:'Choose a valid user role.'});
+        changes.role=body.role;
+      }
+      if(body.password!==undefined && body.password!=='') {
+        if(String(body.password).length<12) return json(res,400,{error:'Password must be at least 12 characters.'});
+        changes.passwordHash=await hashPassword(String(body.password));
+      }
+      const result=await updateUserSafely(id,changes);
+      if(!result.updated) {
+        if(result.reason==='not_found') return json(res,404,{error:'User not found.'});
+        return json(res,409,{error:'At least one active Super Admin account must remain. Add another Super Admin before disabling or changing this account role.'});
+      }
+      await logActivity(user,'updated','user',id);
+      return json(res,200,{user:safeUser(result.user)});
     }
     if (method === 'GET' && pathname === '/api/admin/activity') {
       if (!isSuper) return json(res,403,{error:'Super Admin permission required.'}); return json(res,200,{activity:(await listRecords('activity')).slice(0,100)});
