@@ -491,11 +491,12 @@ async function handleApi(req, res, url) {
       return siteImageController.handleAdmin({ method, req, res, user, canContent });
     }
     if (method === 'GET' && pathname === '/api/admin/settings') {
+      if (!isSuper) return json(res, 403, { error: 'Super Admin permission required.' });
       return json(res, 200, { notifyTo: NOTIFY_TO, emailConfigured: Boolean(transporter), database: useDatabase ? 'PostgreSQL' : 'Local JSON (development only)', roles: ['super_admin','sales','marketing'] });
     }
     if (method === 'GET' && pathname === '/api/admin/dashboard') {
-      const [leads, blogs] = await Promise.all([listRecords('leads'), listRecords('blogs')]);
-      return json(res, 200, buildDashboardSummary({ leads, blogs, canLeads }));
+      const [leads, blogs] = await Promise.all([canLeads ? listRecords('leads') : Promise.resolve([]), canContent ? listRecords('blogs') : Promise.resolve([])]);
+      return json(res, 200, buildDashboardSummary({ leads, blogs, canLeads, canContent }));
     }
     if (pathname === '/api/admin/leads' && method === 'GET') {
       if (!canLeads) return json(res, 403, { error: 'Lead management permission required.' });
