@@ -52,6 +52,18 @@ test('object body reader accepts JSON objects and defaults an empty body to an o
   assert.deepEqual(await read({}, {}), {});
 });
 
+test('object body reader preserves the configured default and per-route byte limits', async () => {
+  const seenLimits = [];
+  const read = createJsonObjectBodyReader(async (_req, maxBytes) => {
+    seenLimits.push(maxBytes);
+    return {};
+  }, 8 * 1024 * 1024);
+  await read({});
+  await read({}, 42 * 1024 * 1024);
+  assert.deepEqual(seenLimits, [8 * 1024 * 1024, 42 * 1024 * 1024]);
+  assert.throws(() => createJsonObjectBodyReader(async () => ({}), -1), /defaultMaxBytes/);
+});
+
 test('object body reader rejects null, arrays and primitive JSON values with HTTP 400', async () => {
   await withApi(async base => {
     for (const body of ['null', '[]', '"text"', '42', 'true']) {
