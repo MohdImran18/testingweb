@@ -19,6 +19,7 @@ const { buildDashboardSummary } = require('./server/admin-dashboard');
 const { filterAdminLeads } = require('./server/admin-leads');
 const { createLeadDomain } = require('./server/lead-domain');
 const { createProjectDomain } = require('./server/project-domain');
+const { createBlogDomain } = require('./server/blog-domain');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -87,6 +88,9 @@ const { leadFromPayload, normalizeLeadUpdate } = createLeadDomain({
 });
 const { createProjectRecord, normalizeProjectUpdate } = createProjectDomain({
   clean, safeSlug, safeContentUrl, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString()
+});
+const { createBlogRecord, normalizeBlogUpdate } = createBlogDomain({
+  clean, safeSlug, sanitizeHtml, safeContentUrl, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString()
 });
 function safeSlug(value) { return clean(value, 180).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 function safeContentUrl(value) {
@@ -564,7 +568,7 @@ async function handleApi(req, res, url) {
       if (!title || !slug) return json(res, 400, { error: 'Blog title is required.' });
       if ((await listRecords('blogs')).some(b => b.slug === slug)) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
       const status = ['draft','published','scheduled'].includes(body.status) ? body.status : 'draft';
-      const blog = { id: crypto.randomUUID(), title, slug, excerpt: clean(body.excerpt, 500), content: sanitizeHtml(body.content), featuredImage: safeContentUrl(body.featuredImage), imageAlt: clean(body.imageAlt, 300), category: clean(body.category, 100), tags: Array.isArray(body.tags) ? body.tags.map(v=>clean(v,60)).slice(0,20) : [], author: clean(body.author,120) || user.name, status, publishAt: clean(body.publishAt,80) || (status === 'published' ? new Date().toISOString() : ''), seo: body.seo && typeof body.seo === 'object' ? body.seo : {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      const blog = createBlogRecord({ body, title, slug, status, defaultAuthor: user.name });
       await putRecord('blogs', blog); await logActivity(user, 'created', 'blog', blog.id, { title }); return json(res, 201, { blog });
     }
     const blogMatch = pathname.match(/^\/api\/admin\/blogs\/([^/]+)$/);
@@ -572,12 +576,10 @@ async function handleApi(req, res, url) {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
       const id = decodeURIComponent(blogMatch[1]); const current = await getRecord('blogs', id); if (!current) return json(res, 404, { error: 'Blog not found.' });
       if (method === 'DELETE') { await deleteRecord('blogs', id); await logActivity(user, 'deleted', 'blog', id, { title: current.title }); return json(res, 200, { ok: true }); }
-      const body = await readBody(req); const updated = { ...current, updatedAt: new Date().toISOString() };
-      for (const key of ['title','excerpt','content','featuredImage','imageAlt','category','author','publishAt']) if (body[key] !== undefined) updated[key] = key === 'content' ? sanitizeHtml(body[key]) : key === 'featuredImage' ? safeContentUrl(body[key]) : clean(body[key], 2000);
-      if (body.slug !== undefined) { const slug = safeSlug(body.slug); if ((await listRecords('blogs')).some(b=>b.id!==id && b.slug===slug)) return json(res,409,{error:'This blog URL already exists.'}); updated.slug=slug; }
-      if (Array.isArray(body.tags)) updated.tags=body.tags.map(v=>clean(v,60)).slice(0,20);
-      if (body.seo && typeof body.seo === 'object') updated.seo=body.seo;
-      if (['draft','published','scheduled'].includes(body.status)) { updated.status=body.status; if (body.status==='published' && current.status!=='published') updated.publishAt=new Date().toISOString(); }
+      const body = await readBody(req); const updated = normalizeBlogUpdate(body, current);
+      if (body.slug !== undefined && (!updated.slug || (await listRecords('blogs')).some(b => b.id !== id && b.slug === updated.slug))) {
+        return json(res, 409, { error: 'This blog URL already exists or is invalid.' });
+      }
       await putRecord('blogs', updated); await logActivity(user, 'updated', 'blog', id, { status: updated.status }); return json(res,200,{blog:updated});
     }
     if (pathname === '/api/admin/categories' && method === 'GET') {
