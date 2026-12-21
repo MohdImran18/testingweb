@@ -23,11 +23,18 @@ function createAuthService({ crypto, scrypt, SESSION_TTL, sessionSecret, json, g
   }
   function verifySession(token) {
     try {
-      const [payload, signature] = String(token).split('.');
+      const parts = String(token).split('.');
+      if (parts.length !== 2) return null;
+      const [payload, signature] = parts;
+      // Accept only canonical unpadded Base64URL segments and the 32-byte
+      // SHA-256 HMAC representation produced by signSession.
+      if (!/^[A-Za-z0-9_-]+$/.test(payload) || !/^[A-Za-z0-9_-]{43}$/.test(signature)) return null;
       const expected = crypto.createHmac('sha256', sessionSecret).update(payload).digest();
       const actual = Buffer.from(signature, 'base64url');
       if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
       const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      if (typeof parsed.sub !== 'string' || !parsed.sub || !Number.isSafeInteger(parsed.exp)) return null;
       return parsed.exp > Date.now() ? parsed.sub : null;
     } catch { return null; }
   }
