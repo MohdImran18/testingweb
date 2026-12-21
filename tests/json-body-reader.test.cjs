@@ -11,7 +11,6 @@ function request(headers = {}) {
   req.resume = () => {};
   return req;
 }
-const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test('parses JSON split across multiple Buffer chunks', async () => {
   const read = createJsonBodyReader();
