@@ -15,6 +15,15 @@ const { createAuthService } = require('./server/auth');
 const { createEmailService } = require('./server/email');
 const { resolveApiRouteGroup } = require('./server/routes/route-groups');
 const { createSiteImageController } = require('./server/routes/site-images');
+const { buildDashboardSummary } = require('./server/admin-dashboard');
+const { filterAdminLeads } = require('./server/admin-leads');
+const { createLeadDomain } = require('./server/lead-domain');
+const { createProjectDomain } = require('./server/project-domain');
+const { createBlogDomain } = require('./server/blog-domain');
+const { createCategoryRecord } = require('./server/category-domain');
+const { createSeoRecord } = require('./server/seo-domain');
+const { getAdminAccess } = require('./server/admin-access');
+const { isAllowedAdminMutation } = require('./server/admin-csrf');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -78,6 +87,17 @@ function json(res, status, payload, extraHeaders = {}) {
   res.end(JSON.stringify(payload));
 }
 function clean(value, max = 1000) { return String(value ?? '').trim().slice(0, max); }
+const { leadFromPayload, normalizeLeadUpdate } = createLeadDomain({
+  clean, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString()
+});
+const { createProjectRecord, normalizeProjectUpdate } = createProjectDomain({
+  clean, safeSlug, safeContentUrl, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString()
+});
+const { createBlogRecord, normalizeBlogUpdate } = createBlogDomain({
+  clean, safeSlug, sanitizeHtml, safeContentUrl, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString()
+});
+const categoryDomain = createCategoryRecord({ clean, safeSlug, randomUUID: () => crypto.randomUUID(), now: () => new Date().toISOString() });
+const seoDomain = createSeoRecord({ clean, now: () => new Date().toISOString() });
 function safeSlug(value) { return clean(value, 180).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 function safeContentUrl(value) {
   const url = clean(value, 1200);
@@ -142,36 +162,16 @@ async function releaseRateLimit(scope, identity, windowMs) {
 function htmlEscape(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function sanitizeHtml(input) { return sanitizeBlogHtml(input); }
 
-function leadFromPayload(body, source = 'website') {
-  const cleanFields = body.formFields && typeof body.formFields === 'object' && !Array.isArray(body.formFields)
-    ? Object.fromEntries(Object.entries(body.formFields).slice(0, 40).map(([key, value]) => [clean(key, 120), clean(value, 2000)])) : {};
-  return {
-    id: crypto.randomUUID(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-    fullName: clean(body.fullName || body.name, 120), email: clean(body.email, 254).toLowerCase(),
-    phone: clean(body.phone, 40), company: clean(body.company, 160), jobTitle: clean(body.jobTitle, 120),
-    country: clean(body.country, 100), region: clean(body.region, 100), industry: clean(body.industry, 120),
-    waterbodyType: clean(body.waterbodyType, 100), cleaningNeeds: Array.isArray(body.cleaningNeeds) ? body.cleaningNeeds.map(v => clean(v,120)).slice(0,10) : [],
-    waterbodyName: clean(body.waterbodyName, 200), area: clean(body.area, 40), areaUnit: clean(body.areaUnit, 40),
-    projectTimeline: clean(body.projectTimeline, 100), projectDetails: clean(body.projectDetails, 3000),
-    consent: body.consent === true, useCase: clean(body.useCase || body.message, 5000), comments: clean(body.comments, 3000),
-    sourcePage: clean(body.sourcePage, 300), formId: clean(body.formId, 120), formType: clean(body.formType, 120) || 'website-enquiry',
-    formFields: cleanFields, source, status: 'new', assignedTo: '', followUpAt: '', notes: [], emailNotification: 'pending'
-  };
-}
-function normalizeLeadUpdate(body, current) {
-  const allowed = ['fullName','email','phone','company','jobTitle','country','region','industry','useCase','status','assignedTo','followUpAt','source','projectDetails'];
-  const updated = { ...current, updatedAt: new Date().toISOString() };
-  for (const key of allowed) if (body[key] !== undefined) updated[key] = clean(body[key], key === 'useCase' || key === 'projectDetails' ? 5000 : 1000);
-  if (body.note && clean(body.note, 3000)) updated.notes = [...(Array.isArray(updated.notes) ? updated.notes : []), { id: crypto.randomUUID(), text: clean(body.note, 3000), createdAt: new Date().toISOString(), by: clean(body.noteBy, 160) }];
-  return updated;
-}
-
 async function handleApi(req, res, url) {
   const pathname = url.pathname;
   const routeGroup = resolveApiRouteGroup(pathname);
   // Keep a stable domain label available for structured diagnostics during migration.
   req.apiRouteGroup = routeGroup;
   const method = req.method;
+
+  if (pathname.startsWith('/api/admin/') && !isAllowedAdminMutation({ method, pathname, headers: req.headers })) {
+    return json(res, 403, { error: 'Cross-origin admin request rejected.' });
+  }
 
   if (method === 'GET' && pathname === '/api/health') return json(res, 200, { status: 'ok', service: 'Clearbot website API', storage: useDatabase ? 'postgresql' : 'local-json', emailConfigured: Boolean(transporter) });
 
@@ -290,9 +290,7 @@ async function handleApi(req, res, url) {
 
   if (pathname.startsWith('/api/admin/')) {
     const user = await requireUser(req, res); if (!user) return;
-    const canLeads = ['super_admin','sales'].includes(user.role);
-    const canContent = ['super_admin','marketing'].includes(user.role);
-    const isSuper = user.role === 'super_admin';
+    const { canLeads, canContent, isSuper } = getAdminAccess(user.role);
 
     if (pathname === '/api/admin/client-partners' && method === 'GET') {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
@@ -501,16 +499,14 @@ async function handleApi(req, res, url) {
     }
     if (method === 'GET' && pathname === '/api/admin/dashboard') {
       const [leads, blogs] = await Promise.all([listRecords('leads'), listRecords('blogs')]);
-      const counts = {}; for (const lead of leads) counts[lead.status || 'new'] = (counts[lead.status || 'new'] || 0) + 1;
-      const today = new Date().toISOString().slice(0,10);
-      return json(res, 200, { totalLeads: leads.length, newToday: leads.filter(l => String(l.createdAt || '').slice(0,10) === today).length, statuses: counts, totalBlogs: blogs.length, publishedBlogs: blogs.filter(b => b.status === 'published').length, drafts: blogs.filter(b => b.status === 'draft').length, recentLeads: canLeads ? leads.slice(0,8).map(({ notes, formFields, ...item }) => item) : [] });
+      return json(res, 200, buildDashboardSummary({ leads, blogs, canLeads }));
     }
     if (pathname === '/api/admin/leads' && method === 'GET') {
       if (!canLeads) return json(res, 403, { error: 'Lead management permission required.' });
-      let leads = await listRecords('leads');
-      const status = clean(url.searchParams.get('status'), 50); const q = clean(url.searchParams.get('q'), 150).toLowerCase();
-      if (status && status !== 'all') leads = leads.filter(l => l.status === status);
-      if (q) leads = leads.filter(l => [l.fullName,l.email,l.company,l.country,l.phone].some(v => String(v || '').toLowerCase().includes(q)));
+      const allLeads = await listRecords('leads');
+      const status = clean(url.searchParams.get('status'), 50);
+      const q = clean(url.searchParams.get('q'), 150);
+      const leads = filterAdminLeads(allLeads, { status, query: q });
       return json(res, 200, { total: leads.length, leads });
     }
     if (pathname === '/api/admin/leads' && method === 'POST') {
@@ -544,14 +540,7 @@ async function handleApi(req, res, url) {
       if (!title || !slug) return json(res, 400, { error: 'Project title is required.' });
       if ((await listRecords('projects')).some(p => p.slug === slug)) return json(res, 409, { error: 'This project URL already exists. Choose another slug.' });
       const status = body.status === 'published' ? 'published' : 'draft';
-      const project = {
-        id: crypto.randomUUID(), title, slug,
-        location: clean(body.location, 180), category: clean(body.category, 120),
-        summary: clean(body.summary, 1200), image: safeContentUrl(body.image),
-        videoUrl: safeContentUrl(body.videoUrl), detailUrl: safeContentUrl(body.detailUrl),
-        status, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-        createdBy: user.email
-      };
+      const project = createProjectRecord({ body, title, slug, status, createdBy: user.email });
       await putRecord('projects', project);
       await logActivity(user, 'created', 'project', project.id, { title, status });
       return json(res, 201, { project });
@@ -568,17 +557,11 @@ async function handleApi(req, res, url) {
         return json(res, 200, { ok: true });
       }
       const body = await readBody(req);
-      const updated = { ...current, updatedAt: new Date().toISOString() };
-      for (const key of ['title','location','category','summary','image','videoUrl','detailUrl']) {
-        if (body[key] !== undefined) updated[key] = ['image','videoUrl','detailUrl'].includes(key) ? safeContentUrl(body[key]) : clean(body[key], 1200);
-      }
+      const updated = normalizeProjectUpdate(body, current);
       if (body.slug !== undefined) {
-        const slug = safeSlug(body.slug);
-        if (!slug) return json(res, 400, { error: 'Project URL slug is required.' });
-        if ((await listRecords('projects')).some(p => p.id !== id && p.slug === slug)) return json(res, 409, { error: 'This project URL already exists.' });
-        updated.slug = slug;
+        if (!updated.slug) return json(res, 400, { error: 'Project URL slug is required.' });
+        if ((await listRecords('projects')).some(p => p.id !== id && p.slug === updated.slug)) return json(res, 409, { error: 'This project URL already exists.' });
       }
-      if (body.status !== undefined) updated.status = body.status === 'published' ? 'published' : 'draft';
       await putRecord('projects', updated);
       await logActivity(user, 'updated', 'project', id, { title: updated.title, status: updated.status });
       return json(res, 200, { project: updated });
@@ -593,7 +576,7 @@ async function handleApi(req, res, url) {
       if (!title || !slug) return json(res, 400, { error: 'Blog title is required.' });
       if ((await listRecords('blogs')).some(b => b.slug === slug)) return json(res, 409, { error: 'This blog URL already exists. Choose another slug.' });
       const status = ['draft','published','scheduled'].includes(body.status) ? body.status : 'draft';
-      const blog = { id: crypto.randomUUID(), title, slug, excerpt: clean(body.excerpt, 500), content: sanitizeHtml(body.content), featuredImage: safeContentUrl(body.featuredImage), imageAlt: clean(body.imageAlt, 300), category: clean(body.category, 100), tags: Array.isArray(body.tags) ? body.tags.map(v=>clean(v,60)).slice(0,20) : [], author: clean(body.author,120) || user.name, status, publishAt: clean(body.publishAt,80) || (status === 'published' ? new Date().toISOString() : ''), seo: body.seo && typeof body.seo === 'object' ? body.seo : {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      const blog = createBlogRecord({ body, title, slug, status, defaultAuthor: user.name });
       await putRecord('blogs', blog); await logActivity(user, 'created', 'blog', blog.id, { title }); return json(res, 201, { blog });
     }
     const blogMatch = pathname.match(/^\/api\/admin\/blogs\/([^/]+)$/);
@@ -601,26 +584,24 @@ async function handleApi(req, res, url) {
       if (!canContent) return json(res, 403, { error: 'Content management permission required.' });
       const id = decodeURIComponent(blogMatch[1]); const current = await getRecord('blogs', id); if (!current) return json(res, 404, { error: 'Blog not found.' });
       if (method === 'DELETE') { await deleteRecord('blogs', id); await logActivity(user, 'deleted', 'blog', id, { title: current.title }); return json(res, 200, { ok: true }); }
-      const body = await readBody(req); const updated = { ...current, updatedAt: new Date().toISOString() };
-      for (const key of ['title','excerpt','content','featuredImage','imageAlt','category','author','publishAt']) if (body[key] !== undefined) updated[key] = key === 'content' ? sanitizeHtml(body[key]) : key === 'featuredImage' ? safeContentUrl(body[key]) : clean(body[key], 2000);
-      if (body.slug !== undefined) { const slug = safeSlug(body.slug); if ((await listRecords('blogs')).some(b=>b.id!==id && b.slug===slug)) return json(res,409,{error:'This blog URL already exists.'}); updated.slug=slug; }
-      if (Array.isArray(body.tags)) updated.tags=body.tags.map(v=>clean(v,60)).slice(0,20);
-      if (body.seo && typeof body.seo === 'object') updated.seo=body.seo;
-      if (['draft','published','scheduled'].includes(body.status)) { updated.status=body.status; if (body.status==='published' && current.status!=='published') updated.publishAt=new Date().toISOString(); }
+      const body = await readBody(req); const updated = normalizeBlogUpdate(body, current);
+      if (body.slug !== undefined && (!updated.slug || (await listRecords('blogs')).some(b => b.id !== id && b.slug === updated.slug))) {
+        return json(res, 409, { error: 'This blog URL already exists or is invalid.' });
+      }
       await putRecord('blogs', updated); await logActivity(user, 'updated', 'blog', id, { status: updated.status }); return json(res,200,{blog:updated});
     }
     if (pathname === '/api/admin/categories' && method === 'GET') {
       if (!canContent) return json(res,403,{error:'Content management permission required.'}); return json(res,200,{categories:await listRecords('categories')});
     }
     if (pathname === '/api/admin/categories' && method === 'POST') {
-      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name) return json(res,400,{error:'Category name is required.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category={id:crypto.randomUUID(),name,slug,createdAt:new Date().toISOString()}; await putRecord('categories',category); await logActivity(user,'created','category',category.id); return json(res,201,{category});
+      if (!canContent) return json(res,403,{error:'Content management permission required.'}); const body=await readBody(req); const name=clean(body.name,100); const slug=safeSlug(body.slug||name); if(!name) return json(res,400,{error:'Category name is required.'}); if((await listRecords('categories')).some(c=>c.slug===slug)) return json(res,409,{error:'Category already exists.'}); const category=categoryDomain({ body, name, slug }); await putRecord('categories',category); await logActivity(user,'created','category',category.id); return json(res,201,{category});
     }
     if (pathname === '/api/admin/seo' && method === 'GET') {
       if (!canContent) return json(res,403,{error:'SEO management permission required.'}); return json(res,200,{pages:await listRecords('seo')});
     }
     if (pathname === '/api/admin/seo' && method === 'PUT') {
       if (!canContent) return json(res,403,{error:'SEO management permission required.'}); const body=await readBody(req); const pagePath=clean(body.path,300); if(!pagePath.startsWith('/')) return json(res,400,{error:'Page path must start with /.'});
-      const id=`seo:${pagePath}`; const record={id,path:pagePath,fields:{title:clean(body.title,220),description:clean(body.description,500),keywords:clean(body.keywords,500),canonical:clean(body.canonical,500),robots:clean(body.robots,40)||'index,follow',ogTitle:clean(body.ogTitle,220),ogDescription:clean(body.ogDescription,500),ogImage:clean(body.ogImage,800)},updatedAt:new Date().toISOString(),updatedBy:user.email};
+      const record=seoDomain({ body, pagePath, updatedBy: user.email });
       await putRecord('seo',record); await logActivity(user,'updated','seo',pagePath); return json(res,200,{seo:record});
     }
     if (pathname === '/api/admin/users' && method === 'GET') {

@@ -6,7 +6,7 @@ const { resolveApiRouteGroup } = require('../server/routes/route-groups');
 test('classifies public and health endpoints', () => {
   assert.equal(resolveApiRouteGroup('/api/health'), 'health');
   assert.equal(resolveApiRouteGroup('/api/public/projects'), 'public-content');
-  assert.equal(resolveApiRouteGroup('/api/public/seo'), 'public-content');
+  assert.equal(resolveApiRouteGroup('/api/public/seo'), 'seo');
 });
 
 test('classifies admin feature endpoints and dynamic IDs', () => {
