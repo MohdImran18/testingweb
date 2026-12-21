@@ -400,3 +400,12 @@ This consolidates the existing policy without broadening permissions or changing
 - [x] Add authentication service syntax validation to `check:server`.
 
 Security review follow-ups remain: explicitly evaluate CSRF/origin defenses, reverse-proxy trust assumptions, upload resource limits and content-serving policy. `SameSite=Lax` is currently set on the session cookie, but this change does not claim a complete CSRF assessment. No production secrets, sessions, users or uploads were changed.
+
+
+### Admin mutation origin checks — 2026-12-21
+
+- [x] Add same-origin validation for unsafe `/api/admin/*` methods, including login/logout and content/user mutations.
+- [x] Reject cross-site Fetch Metadata requests and malformed, opaque, or mismatched Origin/Referer values.
+- [x] Keep safe methods and non-admin endpoints outside this check.
+- [x] Preserve headerless non-browser integrations for compatibility; this is a defense-in-depth check alongside the HttpOnly, SameSite=Lax session cookie, not a complete CSRF guarantee for clients that omit browser origin metadata.
+- [x] Add focused regression tests and syntax validation.
