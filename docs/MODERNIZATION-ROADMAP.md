@@ -530,3 +530,14 @@ Application code and tests only. No production data changes, database migrations
 - [ ] Run the complete test suite, syntax checks, TypeScript and Next.js production build; obtain green CI on the latest PR head.
 
 The PostgreSQL path uses a transaction-scoped advisory lock plus row locks. JSON fallback serialization is process-local and assumes a single Node API process. No production data, migration, deployment or merge was performed.
+
+
+### Admin authentication input canonicalization — Package #38
+
+- [x] Require canonical Base64URL encodings for signed session payloads and HMAC signatures; reject alternate encodings that decode to identical bytes.
+- [x] Require stored scrypt hashes to use exactly the expected scheme, salt length/hex encoding and 64-byte key encoding.
+- [x] Keep the existing scrypt algorithm, stored hash format, session token format, TTL and signature algorithm unchanged.
+- [x] Add regression tests for non-canonical session token encodings, malformed hash fields and valid/wrong-password checks.
+- [ ] Run the complete test suite, syntax checks, TypeScript and Next.js production build; obtain green CI on the latest PR head.
+
+This is input canonicalization only. It does not rotate session secrets, rewrite existing password hashes, change login policy, or alter production users and sessions.
